@@ -1,0 +1,232 @@
+{
+  "fields": {
+    "1_basic_info.age": {
+      "label": "Age",
+      "form": "integer"
+    },
+    "1_basic_info.sex": {
+      "label": "Sex",
+      "form": "text"
+    },
+    "1_basic_info.ethnicity": {
+      "label": "Ethnicity",
+      "form": "text"
+    },
+    "1_basic_info.education_years": {
+      "label": "Education",
+      "form": "integer"
+    },
+    "1_basic_info.language": {
+      "label": "Language",
+      "form": "text"
+    },
+    "1_basic_info.married": {
+      "label": "Married",
+      "form": "boolean"
+    },
+    "1_basic_info.living_with_helper": {
+      "label": "Lives with a domestic helper",
+      "form": "boolean"
+    },
+    "1_basic_info.living_with_family": {
+      "label": "Lives with family",
+      "form": "boolean"
+    },
+    "1_basic_info.caregiver_role": {
+      "label": "Main caregiver",
+      "form": "dictionary"
+    },
+    "1_basic_info.hypertension": {
+      "label": "Hypertension",
+      "form": "boolean"
+    },
+    "1_basic_info.hyperlipidaemia": {
+      "label": "Hyperlipidaemia",
+      "form": "boolean"
+    },
+    "1_basic_info.diabetes": {
+      "label": "Diabetes",
+      "form": "boolean"
+    },
+    "1_basic_info.pre_stroke_work_and_roles": {
+      "label": "Work and roles before the stroke",
+      "form": "text"
+    },
+    "2_stroke_severity_course.phase": {
+      "label": "Recovery phase",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.time_since_stroke_months": {
+      "label": "Time since stroke (months)",
+      "form": "integer"
+    },
+    "2_stroke_severity_course.time_since_stroke_years": {
+      "label": "Time since stroke (years)",
+      "form": "number"
+    },
+    "2_stroke_severity_course.subtype": {
+      "label": "Stroke type",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.recurrence": {
+      "label": "Stroke history",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.nihss_severity": {
+      "label": "Stroke severity at onset",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.nihss_score": {
+      "label": "NIHSS score at onset",
+      "form": "nihss_at_onset"
+    },
+    "2_stroke_severity_course.hemisphere_archetype": {
+      "label": "Lesion pattern",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.strategic_location": {
+      "label": "Key lesion site",
+      "form": "dictionary"
+    },
+    "2_stroke_severity_course.mrs_current": {
+      "label": "Current everyday function",
+      "form": "mrs_current"
+    },
+    "2_stroke_severity_course.residual_physical_signs": {
+      "label": "Remaining physical signs",
+      "form": "dictionary_list"
+    },
+    "2_stroke_severity_course.residual_physical_problems": {
+      "label": "Remaining physical problems in more detail",
+      "form": "text"
+    },
+    "3_cognition.overall_vci": {
+      "label": "Overall level",
+      "form": "dictionary"
+    },
+    "3_cognition.domains.executive": {
+      "label": "Executive function",
+      "form": "dictionary"
+    },
+    "3_cognition.domains.attention": {
+      "label": "Attention and processing speed",
+      "form": "dictionary"
+    },
+    "3_cognition.domains.memory": {
+      "label": "Memory",
+      "form": "dictionary"
+    },
+    "3_cognition.domains.verbal_language": {
+      "label": "Language",
+      "form": "dictionary"
+    },
+    "3_cognition.domains.visuospatial": {
+      "label": "Visuospatial skills",
+      "form": "dictionary"
+    },
+    "3_cognition.moca_total": {
+      "label": "Cognitive screening test",
+      "form": "moca_screening"
+    },
+    "3_cognition.trajectory": {
+      "label": "Course",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.need_assistance_level": {
+      "label": "Self-care and physical help",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.cognitive_iadls.money": {
+      "label": "Money",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.cognitive_iadls.medication": {
+      "label": "Medicines",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.cognitive_iadls.appointments": {
+      "label": "Appointments",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.cognitive_iadls.shopping": {
+      "label": "Shopping",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.rtw_readiness": {
+      "label": "Work",
+      "form": "dictionary"
+    },
+    "4_daily_life_func.mobility_and_social_change": {
+      "label": "Getting around and social life",
+      "form": "text"
+    },
+    "4_daily_life_func.who_helps_and_how": {
+      "label": "Who helps and how",
+      "form": "text"
+    },
+    "5_emotion_associated.depression": {
+      "label": "Mood",
+      "form": "dictionary"
+    },
+    "5_emotion_associated.anxiety": {
+      "label": "Anxiety",
+      "form": "dictionary"
+    },
+    "5_emotion_associated.fatigue": {
+      "label": "Fatigue",
+      "form": "dictionary"
+    },
+    "5_emotion_associated.sleep_disturbance": {
+      "label": "Sleep",
+      "form": "dictionary"
+    },
+    "5_emotion_associated.personality_or_behaviour_change": {
+      "label": "Personality or behaviour change",
+      "form": "text"
+    },
+    "6_communication.aphasia": {
+      "label": "Aphasia",
+      "form": "dictionary"
+    },
+    "6_communication.word_finding_or_repair": {
+      "label": "Word-finding and self-repair",
+      "form": "dictionary"
+    },
+    "6_communication.follow_up": {
+      "label": "Following the conversation",
+      "form": "dictionary"
+    },
+    "6_communication.topic_maintenance": {
+      "label": "Staying on topic",
+      "form": "dictionary"
+    },
+    "6_communication.conversational_stamina": {
+      "label": "Stamina",
+      "form": "dictionary"
+    },
+    "6_communication.turn_length": {
+      "label": "Turn length",
+      "form": "dictionary"
+    },
+    "7_self_perception.awareness": {
+      "label": "Awareness of difficulties",
+      "form": "dictionary"
+    },
+    "7_self_perception.own_words_main_complaint": {
+      "label": "Main complaint in own words",
+      "form": "text"
+    },
+    "7_self_perception.biggest_worry": {
+      "label": "Biggest worry",
+      "form": "text"
+    },
+    "7_self_perception.rehab_goal": {
+      "label": "Rehabilitation goal",
+      "form": "text"
+    },
+    "7_self_perception.strategies_in_use": {
+      "label": "Strategies already in use",
+      "form": "text"
+    }
+  }
+}

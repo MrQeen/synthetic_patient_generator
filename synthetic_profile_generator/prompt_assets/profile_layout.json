@@ -1,0 +1,119 @@
+{
+  "layout_version": "1.0.0",
+  "hidden_fields": [
+    "2_stroke_severity_course.chronic_subphase",
+    "3_cognition.major_vci_pathway",
+    "7_self_perception.salient_bottleneck_hints"
+  ],
+  "sections": [
+    {
+      "id": "3.1",
+      "title": "Basic information",
+      "audience": "shared",
+      "block": "1_basic_info",
+      "items": [
+        {"label": "Identity", "format": "identity", "fields": ["id", "1_basic_info.name", "1_basic_info.preferred_name"]},
+        {"label": "Age and sex", "format": "age_sex", "fields": ["1_basic_info.age", "1_basic_info.sex"]},
+        {"label": "Ethnicity", "format": "title", "fields": ["1_basic_info.ethnicity"]},
+        {"label": "Education", "format": "education", "fields": ["1_basic_info.education_years"]},
+        {"label": "Language", "format": "language", "fields": ["1_basic_info.language"]},
+        {"label": "Household", "format": "household", "fields": ["1_basic_info.married", "1_basic_info.living_with_family", "1_basic_info.living_with_helper"]},
+        {"label": "Main caregiver", "format": "dictionary", "fields": ["1_basic_info.caregiver_role"]},
+        {"label": "Work and roles before the stroke", "format": "text", "fields": ["1_basic_info.pre_stroke_work_and_roles"]}
+      ]
+    },
+    {
+      "id": "3.2",
+      "title": "Stroke and course",
+      "audience": "shared",
+      "block": "2_stroke_severity_course",
+      "items": [
+        {"label": "Stroke type", "format": "dictionary", "fields": ["2_stroke_severity_course.subtype"]},
+        {"label": "Stroke history", "format": "dictionary", "fields": ["2_stroke_severity_course.recurrence"]},
+        {"label": "Time since stroke", "format": "elapsed", "fields": ["2_stroke_severity_course.time_since_stroke_months", "2_stroke_severity_course.time_since_stroke_years"]},
+        {"label": "Recovery phase", "format": "dictionary", "fields": ["2_stroke_severity_course.phase"]},
+        {"label": "Lesion pattern", "format": "dictionary", "fields": ["2_stroke_severity_course.hemisphere_archetype"]},
+        {"label": "Key lesion site", "format": "dictionary", "fields": ["2_stroke_severity_course.strategic_location"]},
+        {"label": "Stroke severity at onset", "format": "dictionary", "fields": ["2_stroke_severity_course.nihss_severity"]},
+        {"label": "NIHSS score at onset", "format": "nihss_at_onset", "fields": ["2_stroke_severity_course.nihss_score", "2_stroke_severity_course.nihss_severity"]},
+        {"label": "Current everyday function", "format": "mrs_current", "fields": ["2_stroke_severity_course.mrs_current"]},
+        {"label": "Remaining physical signs", "format": "dictionary_list", "fields": ["2_stroke_severity_course.residual_physical_signs"]},
+        {"label": "Remaining physical problems in more detail", "format": "text", "fields": ["2_stroke_severity_course.residual_physical_problems"]},
+        {"label": "Other health", "format": "comorbidities", "fields": ["1_basic_info.hypertension", "1_basic_info.hyperlipidaemia", "1_basic_info.diabetes"]}
+      ]
+    },
+    {
+      "id": "3.3",
+      "title": "Cognitive profile",
+      "audience": "shared",
+      "block": "3_cognition",
+      "items": [
+        {"label": "Overall level", "format": "dictionary", "fields": ["3_cognition.overall_vci"]},
+        {"label": "Executive function", "format": "dictionary", "fields": ["3_cognition.domains.executive"]},
+        {"label": "Attention and processing speed", "format": "dictionary", "fields": ["3_cognition.domains.attention"]},
+        {"label": "Memory", "format": "dictionary", "fields": ["3_cognition.domains.memory"]},
+        {"label": "Language", "format": "dictionary", "fields": ["3_cognition.domains.verbal_language"]},
+        {"label": "Visuospatial skills", "format": "dictionary", "fields": ["3_cognition.domains.visuospatial"]},
+        {"label": "Course", "format": "dictionary", "fields": ["3_cognition.trajectory"]},
+        {"label": "Cognitive screening test", "format": "moca_screening", "fields": ["3_cognition.moca_total"]}
+      ]
+    },
+    {
+      "id": "3.4",
+      "title": "Impact on daily life",
+      "audience": "patient_only",
+      "block": "4_daily_life_func",
+      "items": [
+        {"label": "Self-care and physical help", "format": "dictionary", "fields": ["4_daily_life_func.need_assistance_level"]},
+        {"label": "Money", "format": "dictionary", "fields": ["4_daily_life_func.cognitive_iadls.money"]},
+        {"label": "Medicines", "format": "dictionary", "fields": ["4_daily_life_func.cognitive_iadls.medication"]},
+        {"label": "Appointments", "format": "dictionary", "fields": ["4_daily_life_func.cognitive_iadls.appointments"]},
+        {"label": "Shopping", "format": "dictionary", "fields": ["4_daily_life_func.cognitive_iadls.shopping"]},
+        {"label": "Work", "format": "dictionary", "fields": ["4_daily_life_func.rtw_readiness"]},
+        {"label": "Getting around and social life", "format": "text", "fields": ["4_daily_life_func.mobility_and_social_change"]},
+        {"label": "Who helps and how", "format": "text", "fields": ["4_daily_life_func.who_helps_and_how"]}
+      ]
+    },
+    {
+      "id": "3.5",
+      "title": "Associated problems",
+      "audience": "patient_only",
+      "block": "5_emotion_associated",
+      "items": [
+        {"label": "Mood", "format": "dictionary", "fields": ["5_emotion_associated.depression"]},
+        {"label": "Anxiety", "format": "dictionary", "fields": ["5_emotion_associated.anxiety"]},
+        {"label": "Fatigue", "format": "dictionary", "fields": ["5_emotion_associated.fatigue"]},
+        {"label": "Sleep", "format": "dictionary", "fields": ["5_emotion_associated.sleep_disturbance"]},
+        {"label": "Personality or behaviour change", "format": "text", "fields": ["5_emotion_associated.personality_or_behaviour_change"]}
+      ]
+    },
+    {
+      "id": "3.6",
+      "title": "The patient's own view",
+      "audience": "patient_only",
+      "block": "7_self_perception",
+      "items": [
+        {"label": "Awareness of difficulties", "format": "dictionary", "fields": ["7_self_perception.awareness"]},
+        {"label": "Main complaint in own words", "format": "text", "fields": ["7_self_perception.own_words_main_complaint"]},
+        {"label": "Biggest worry", "format": "text", "fields": ["7_self_perception.biggest_worry"]},
+        {"label": "Rehabilitation goal", "format": "text", "fields": ["7_self_perception.rehab_goal"]},
+        {"label": "Strategies already in use", "format": "text", "fields": ["7_self_perception.strategies_in_use"]},
+        {"label": "Personal complaints, worries and goals", "format": "empty_own_view", "fields": ["7_self_perception.own_words_main_complaint", "7_self_perception.biggest_worry", "7_self_perception.rehab_goal", "7_self_perception.strategies_in_use"]}
+      ]
+    },
+    {
+      "id": "3.7",
+      "title": "Communication",
+      "audience": "patient_only",
+      "block": "6_communication",
+      "items": [
+        {"label": "Aphasia", "format": "dictionary", "fields": ["6_communication.aphasia"]},
+        {"label": "Turn length", "format": "dictionary", "fields": ["6_communication.turn_length"]},
+        {"label": "Word-finding and self-repair", "format": "dictionary", "fields": ["6_communication.word_finding_or_repair"]},
+        {"label": "Following the conversation", "format": "dictionary", "fields": ["6_communication.follow_up"]},
+        {"label": "Staying on topic", "format": "dictionary", "fields": ["6_communication.topic_maintenance"]},
+        {"label": "Stamina", "format": "dictionary", "fields": ["6_communication.conversational_stamina"]}
+      ]
+    }
+  ]
+}

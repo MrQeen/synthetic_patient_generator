@@ -1,0 +1,65 @@
+occupations:
+- worked in a shop and arranged deliveries
+- kept appointment books for an office
+- prepared food in a small kitchen
+- helped customers at a service counter
+- looked after the home and organized household errands
+- repaired household equipment in a workshop
+activities:
+- following a favourite radio programme
+- sorting pictures into a small album
+- looking through the window at the street
+- choosing music to play at home
+- listening to a short story
+- watering a small plant with a cup
+conversation_styles:
+- Prefers one question at a time and appreciates a pause.
+- Usually gives a short answer first, then offers detail if asked.
+- Likes to start with a concrete example.
+- Tends to think quietly before speaking.
+domain_scenes:
+  memory:
+  - complaint: I lost track of what I wanted.
+    episode: I forgot what I wanted to ask during a call.
+    goal: remember what I wanted to ask
+    habit: I keep a short reminder where I can see it.
+  - complaint: I forget the little things.
+    episode: I searched for a note I had just put down.
+    goal: find my everyday things more easily
+    habit: I set my notes in the same place.
+  attention:
+  - complaint: I lose my place easily.
+    episode: A conversation nearby made me lose track of a radio story.
+    goal: follow a short story to the end
+    habit: I turn the radio down when someone speaks.
+  - complaint: Two sounds pull me away.
+    episode: I missed part of a question when the television was on.
+    goal: listen to one thing at a time
+    habit: I ask for the television to be turned down.
+  executive:
+  - complaint: I mix up the order.
+    episode: I laid out some cards and was unsure which pile to start with.
+    goal: work through one small task in order
+    habit: I finish one small part before starting another.
+  - complaint: Getting started feels harder.
+    episode: I changed tasks twice while trying to organize a shelf.
+    goal: get started on an ordinary task
+    habit: I put only the pieces I need in front of me.
+  visuospatial:
+  - complaint: Things are hard to find.
+    episode: I looked for my cup on a table and passed over it at first.
+    goal: spot familiar objects on the table
+    habit: I usually keep my cup in one place.
+  - complaint: I miss things in front of me.
+    episode: I overlooked a picture while looking through a page.
+    goal: find a picture on a busy page
+    habit: I move my finger slowly across the page.
+  verbal_language:
+  - complaint: The word gets stuck.
+    episode: I knew what I wanted to say about a picture but could not find the word.
+    goal: find words in everyday conversation
+    habit: I pause and describe the thing another way.
+  - complaint: I know it, but cannot say it.
+    episode: I stopped in the middle of a sentence while naming an object.
+    goal: say what I mean at home
+    habit: I point to the object when a word is hard.

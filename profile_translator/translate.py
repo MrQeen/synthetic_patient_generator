@@ -6,14 +6,14 @@ import json
 import sys
 from pathlib import Path
 
-from core import renderer
+from core import persona, renderer
 from core.linter import lint_phrase
-from core.translator import ProfileTranslator, SECTION_KEYS, load_json
+from core.translator import ProfileTranslator, SECTION_KEYS, get_path, load_json
 
 SPEC = Path(__file__).resolve().parent / "spec"
 
 
-def collect_profiles(inputs):
+def collect_profiles(inputs, *, strict=False):
     profiles = []
     for raw in inputs:
         path = Path(raw)
@@ -26,7 +26,7 @@ def collect_profiles(inputs):
                 batch = doc
             elif isinstance(doc, dict) and isinstance(doc.get("profiles"), list):
                 batch = doc["profiles"]
-            elif path.is_dir():
+            elif path.is_dir() and not strict:
                 continue
             else:
                 raise ValueError(f"{file.name} must contain a case or batch with a profiles list.")
@@ -71,6 +71,11 @@ def main(argv=None):
     ap.add_argument("--dictionary", type=Path, default=SPEC / "clinical_sp_dictionary.json")
     ap.add_argument("--scenario", default="check_in_general", help="Bundled scenario name or a scenario JSON path.")
     ap.add_argument("--emit-instances", action="store_true", help="Also write complete patient and therapist prompts.")
+    ap.add_argument("--persona-mode", choices=persona.MODES, default="check",
+                    help="Check all nine narratives before export (default), or preview incomplete drafts.")
+    ap.add_argument("--patches", type=Path, help="Apply per-case narrative patches to missing fields only.")
+    ap.add_argument("--allow-first-person", action="store_true",
+                    help="Accept first-person complaints such as the bundled fictional examples.")
     ap.add_argument("--instance-id-template", default="{case}", help='Use "{case}_{scenario}" to keep scenarios apart.')
     ap.add_argument("--allow-unresolved", action="store_true", help="Render unknown categorical values literally.")
     ap.add_argument("--check-coverage", action="store_true", help="Check coverage of the bundled vocabulary and phrase style.")
@@ -93,26 +98,67 @@ def main(argv=None):
                     raise ValueError("Invalid scenario name. Alternatively, pass an explicit JSON file.")
                 scenario_path = SPEC / "scenarios" / (args.scenario + ".json")
             scenario = load_json(scenario_path)
-        prepared = []
+        strict = args.persona_mode == "check"
+        slots = persona.slot_paths(routing)
+        patches = persona.read_patches(args.patches, slots)
+        prepared, reports, exported = [], [], []
+        out = args.output
+        patch_path = out / "persona_patches.json"
+        if args.patches and args.patches.resolve() == patch_path.resolve():
+            raise ValueError("Choose a separate output directory to preserve the supplied patches.")
         case_ids = set()
         instance_ids = set()
-        for i, case in enumerate(collect_profiles(args.input), 1):
+        for i, case in enumerate(collect_profiles(args.input, strict=strict), 1):
             if not case.get("id"):
+                if strict or args.patches:
+                    raise ValueError("A stable case ID is required for checks and patch matching.")
                 case = {**case, "id": f"case_{i:04d}"}
-            if not isinstance(case["id"], str) or "/" in case["id"] or chr(92) in case["id"]:
+            if not isinstance(case["id"], str) or not case["id"].strip() or "/" in case["id"] or chr(92) in case["id"]:
                 raise ValueError("Case identifiers must be text without path separators.")
+            if any(isinstance(get_path(case, field), str) for field, rule in routing["fields"].items()
+                   if rule["form"] in ("moca_screening", "mrs_current", "nihss_at_onset")):
+                raise ValueError("Use the original profile with numeric scores, not a translated profile.")
             label = renderer.instance_id_for(case["id"])
             iid = renderer.instance_id_for(case["id"], args.instance_id_template, scenario["id"]) if scenario else label
             if label.casefold() in case_ids or iid.casefold() in instance_ids:
                 raise ValueError(f"Duplicate case or prompt identifier: {label} / {iid}")
             case_ids.add(label.casefold())
             instance_ids.add(iid.casefold())
-            prepared.append((label, iid, translator.translate(case)))
+            case, report = persona.prepare(case, routing, patches.get(case["id"]),
+                                           allow_first_person=args.allow_first_person)
+            reports.append(report)
+            if strict and report["issues"]:
+                continue
+            translated = translator.translate(case)
+            report["issues"].extend(f"{field}:unresolved_term" for field in sorted(translator.unresolved))
+            sections = renderer.build_section3_json(translated, routing)
+            report["issues"].extend(persona.verify_rendered(case, translated, sections, routing))
+            prepared.append((label, iid, translated, sections))
+            if not report["issues"]:
+                exported.append({"id": case["id"], "basis_sha256": report["basis_sha256"],
+                                 "patch": {k: get_path(case, k) for k in slots}})
+        if args.patches and not any(r["id"] in patches for r in reports):
+            raise ValueError("No patch ID matches the selected profiles.")
+        ready = all(not r["issues"] for r in reports)
+        quality = {
+            "mode": args.persona_mode, "ready": ready, "profiles": len(reports),
+            "missing_before": sum(len(r["missing_before"]) for r in reports),
+            "missing_after": sum(len(r["missing_after"]) for r in reports),
+            "filled_from_patch": sum(len(r["from_patch"]) for r in reports),
+            "failed_profiles": sum(bool(r["issues"]) for r in reports), "cases": reports,
+        }
+        bundle = {"profiles": exported}
+        if strict and ready and patch_path.exists() and load_json(patch_path) != bundle:
+            raise ValueError("Existing patches differ. Choose a fresh output directory.")
+        write_json(out / "completeness_report.json", quality)
+        if not ready:
+            print("Incomplete cases. See", out / "completeness_report.json", file=sys.stderr)
+            if strict:
+                return 2
         manifest = []
-        for label, iid, translated in prepared:
-            out = args.output
+        for label, iid, translated, sections in prepared:
             write_json(out / "translated_profiles" / (label + ".translated.json"), translated)
-            write_json(out / "section3" / (label + ".section3.json"), renderer.build_section3_json(translated, routing))
+            write_json(out / "section3" / (label + ".section3.json"), sections)
             if scenario:
                 patient = renderer.render_patient(translated, scenario, routing)
                 therapist = renderer.render_therapist(translated, scenario, routing)
@@ -121,6 +167,8 @@ def main(argv=None):
                 manifest.append(renderer.manifest_entry(iid, scenario, patient, therapist, profile_id=translated["id"]))
         if scenario:
             renderer.write_manifest(args.output / "instances", manifest, "role-prompts/1")
+        if strict and not patch_path.exists():
+            write_json(patch_path, bundle)
         print(f"Wrote {len(prepared)} translated case(s) to {args.output}.")
         return 0
     except (OSError, KeyError, TypeError, ValueError) as exc:

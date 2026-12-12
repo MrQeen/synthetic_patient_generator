@@ -67,6 +67,7 @@ class ProfileTranslator:
         self.routing = routing
         self.dictionary = dictionary
         self.allow_unresolved = allow_unresolved
+        self.unresolved = set()
 
     def resolve(self, path, value):
         if not value or value in self.dictionary.get("sentinels", {}).get(path, []):
@@ -75,10 +76,12 @@ class ProfileTranslator:
         if entry:
             return entry["phrase"]
         if self.allow_unresolved:
+            self.unresolved.add(path)
             return f"{humanize_key(path.rsplit('.', 1)[-1])} recorded as {value.replace('_', ' ')}."
         raise UnresolvedValueError(f"No dictionary phrase for {path} = {value!r}. Add a phrase or use --allow-unresolved.")
 
     def translate(self, profile):
+        self.unresolved.clear()
         result = case_content(profile, self.routing)
         for path, rule in self.routing["fields"].items():
             value = get_path(result, path, MISSING)

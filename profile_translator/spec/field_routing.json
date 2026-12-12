@@ -50,7 +50,8 @@
     },
     "1_basic_info.pre_stroke_work_and_roles": {
       "label": "Work and roles before the stroke",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.1"
     },
     "2_stroke_severity_course.phase": {
       "label": "Recovery phase",
@@ -98,7 +99,8 @@
     },
     "2_stroke_severity_course.residual_physical_problems": {
       "label": "Remaining physical problems in more detail",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.2"
     },
     "3_cognition.overall_vci": {
       "label": "Overall level",
@@ -158,11 +160,13 @@
     },
     "4_daily_life_func.mobility_and_social_change": {
       "label": "Getting around and social life",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.4"
     },
     "4_daily_life_func.who_helps_and_how": {
       "label": "Who helps and how",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.4"
     },
     "5_emotion_associated.depression": {
       "label": "Mood",
@@ -182,7 +186,8 @@
     },
     "5_emotion_associated.personality_or_behaviour_change": {
       "label": "Personality or behaviour change",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.5"
     },
     "6_communication.aphasia": {
       "label": "Aphasia",
@@ -214,19 +219,23 @@
     },
     "7_self_perception.own_words_main_complaint": {
       "label": "Main complaint in own words",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.6"
     },
     "7_self_perception.biggest_worry": {
       "label": "Biggest worry",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.6"
     },
     "7_self_perception.rehab_goal": {
       "label": "Rehabilitation goal",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.6"
     },
     "7_self_perception.strategies_in_use": {
       "label": "Strategies already in use",
-      "form": "text"
+      "form": "text",
+      "narrative_section": "3.6"
     }
   }
 }

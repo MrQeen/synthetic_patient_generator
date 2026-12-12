@@ -144,7 +144,7 @@ class OfflineCLI(unittest.TestCase):
         self.assertEqual(cli.collect_profiles([self.root]), [sample()])
         batch = self.write("batch.json", {"profiles": [sample("SYN-0002")]})
         self.assertEqual(len(cli.collect_profiles([single, batch])), 2)
-        self.assertEqual(self.run_cli("--input", single, "--output", self.out), 0)
+        self.assertEqual(self.run_cli("--input", single, "--output", self.out, "--persona-mode", "draft"), 0)
         self.assertFalse((self.out / "instances").exists())
         self.assertTrue((self.out / "translated_profiles/syn_0001.translated.json").is_file())
         self.assertTrue((self.out / "section3/syn_0001.section3.json").is_file())
@@ -153,6 +153,7 @@ class OfflineCLI(unittest.TestCase):
         src = self.write("cases.json", [sample(), sample("SYN-0002")])
         for name in ("check_in_general", "smart_goal_s5"):
             self.assertEqual(self.run_cli("--input", src, "--output", self.out, "--scenario", name,
+                                         "--persona-mode", "draft",
                                          "--instance-id-template", "{case}_{scenario}", "--emit-instances"), 0)
         inst = self.out / "instances"
         doc = load_json(inst / "manifest.json")

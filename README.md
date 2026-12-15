@@ -1,9 +1,10 @@
 # Synthetic PSCI Patient Generator & Profile Translator
 
-End-to-end pipeline for generating clinically coherent **post-stroke cognitive impairment (PSCI)** synthetic patient profiles via an **evidence-anchored 5-layer DAG engine** and translating each patient—with dual-LLM personal narrative completion and private `[Patient Agenda]` derivation—into **its own standalone, clean JSON file** (`schema: "psci_patient_profile/1.0"`), ready to splice directly into simulated-patient (`patient.txt`) and therapist (`therapist.txt`) scenario prompts.
+End-to-end pipeline for generating clinically coherent **post-stroke cognitive impairment (PSCI)** synthetic patient profiles via an **evidence-anchored 5-layer DAG engine** and translating each patient—with **mandatory 13-slot personal narrative completion (including mandatory Section 3.8)** and private **`patient_agenda`** derivation—into **strictly two clean folders** (`output/synthetic/` and `output/translated/`), ready to splice directly into simulated-patient (`patient.txt`) and therapist (`therapist.txt`) scenario prompts.
 
-> **One Patient = One Clean `.json` File**
-> Every generated patient is saved as an individual standalone JSON file (e.g., `output/syn_0001.json`, `output/syn_0002.json`, `output/syn_0003.json`). Multiple patients are **never** merged into a single JSON file or `"cases"` array.
+> **Two Clean Folders (`output/synthetic/` & `output/translated/`), One Patient per File, Zero Extra Files**
+> - **`output/synthetic/<case>.json`** — Each patient's raw 5-layer DAG generated data file (e.g., `syn_0001.json`, `syn_0002.json`), including full **Axis A (`stroke_severity`) × Axis B (`cognitive_status`) × `phase` stratification (`stratum`)**.
+> - **`output/translated/<case>.translated.json`** — Each patient's clean, flat translated JSON file (e.g., `syn_0001.translated.json`, `syn_0002.translated.json`) containing **`1_basic_info`** through **`8_personal_routines_and_style`** (mandatory Section 3.8) plus **`patient_agenda`**—with **no** outer wrapper, **no** embedded duplicate raw profile, **no** `salient_bottleneck_hints` clutter in `7_self_perception`, and **zero** extra sidecar files.
 
 ---
 
@@ -13,12 +14,12 @@ This repository integrates the full two-module pipeline:
 
 1. **[`synthetic_profile_generator/`](synthetic_profile_generator/README.md) — Full 5-Layer Evidence-Anchored DAG Generator (`v2.0.1`)**
    - Samples structured 7-block PSCI clinical skeletons (`1_basic_info` through `7_self_perception`) from [`evidence_bank.yaml`](synthetic_profile_generator/evidence_bank.yaml) with explicit Tier 1–4 literature/aggregate provenance (`rehab_eligible` and `clinical_spectrum` population priors).
-   - Supports unconditional population sampling (`natural`), exact conditional posterior rejection sampling (`query` with `--where` locks), and stratified cell quotas (`quota` with [`presets/`](synthetic_profile_generator/presets/)).
+   - Supports **12-cell Axis A (`stroke.severity`) × Axis B (`cognition.overall`) × `stroke.phase` stratified quota sampling** (default in the one-click pipeline), custom quota presets ([`presets/`](synthetic_profile_generator/presets/)), exact conditional posterior rejection sampling (`query` with `--where` locks), and unconstrained population sampling (`--mode natural`).
    - Enforces **Gate 1** clinical coherence rules (`G1.1`–`G1.11`, e.g., lesion laterality vs. hemiparesis/aphasia, VICCCS domain-to-MoCA/IADL alignment, mild-stroke major-VCI causal pathways), optional **Gate 2** non-identity screening, and optional **Stage 2** deterministic/LLM persona instantiation ([`persona_exemplars.yaml`](synthetic_profile_generator/persona_exemplars.yaml), `P2.1`–`P2.7`).
-2. **[`profile_translator/`](profile_translator/README.md) — Clinical Dictionary + Dual-LLM Narrative & Agenda Translator (`v0.1.0`)**
-   - Translates all 32 categorical clinical fields into natural actor/clinician English via a **105-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA).
-   - Completes the **9 personal narrative fields** (`persona_patch`) and derives **0–5 private `[Patient Agenda]` priorities** using OpenAI (`OPENAI_API_KEY`, default `gpt-4o` with Strict Structured Outputs), OpenRouter (`OPENROUTER_API_KEY`), or deterministic offline templates (`--persona-mode local`).
-   - Packages drop-in Markdown `replacement` blocks enforcing strict patient/therapist information asymmetry (`3.1`–`3.3` shared clinical record vs. `3.4`–`3.7`/`3.8` + `[Patient Agenda]` patient-only).
+2. **[`profile_translator/`](profile_translator/README.md) — Clinical Dictionary + Mandatory Section 3.8 Narrative & Agenda Translator (`v0.1.0`)**
+   - Translates all 32 categorical clinical fields into natural actor/clinician English via a **105-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA), and strips internal Stage-1 sampling hints (`7_self_perception.salient_bottleneck_hints`) from the translated output.
+   - **Mandatorily generates and validates all 13 personal narrative fields**—the 9 clinical-block narrative fields plus all 4 **Section 3.8** fields stored under **`8_personal_routines_and_style`** (`everyday_rhythm`, `familiar_moment`, `habitual_outlook`, `interpersonal_style`)—and derives **0–5 private `patient_agenda` priorities** using OpenAI (`OPENAI_API_KEY`, default `gpt-4o` with Strict Structured Outputs), OpenRouter (`OPENROUTER_API_KEY`), or deterministic offline templates (`--persona-mode local`).
+   - Renders and splices `# 3 Patient profile` and `[Patient Agenda]` directly from `<case>.translated.json` while enforcing strict patient/therapist information asymmetry: **`3.1`–`3.8` (`3.8` is ALWAYS mandatorily generated and never optional or omitted) + `[Patient Agenda]` in `patient.txt`**, versus **shared `3.1`–`3.3` only in `therapist.txt`** (strictly withholding `3.4`–`3.8` and `[Patient Agenda]`).
 
 ---
 
@@ -71,14 +72,14 @@ OPENAI_API_KEY=your_openai_api_key_here
 
 ---
 
-## 3. One-Click Generation (Windows & macOS)
+## 3. One-Click Generation & Two-Folder Output Layout (Windows & macOS)
 
-Once `OPENAI_API_KEY` is configured, you can generate a complete, ready-to-use patient JSON file in one step:
+Once `OPENAI_API_KEY` is configured, you can generate paired `synthetic/` and `translated/` patient JSON files in one step:
 
 ### Windows (`run_generate_profile.bat`)
 
 1. **Double-click `run_generate_profile.bat`** in File Explorer *(or run `.\run_generate_profile.bat` in PowerShell / Command Prompt)*.
-2. A console window opens, samples **1 new synthetic PSCI patient** from the 5-layer DAG (`rehab_eligible` prior, fresh random 9-digit seed), runs dual-LLM narrative & `[Patient Agenda]` generation, removes temporary intermediate files, and prints the output path.
+2. A console window opens, samples **1 new stratified synthetic PSCI patient** from the 5-layer DAG (`rehab_eligible` prior, Axis A × Axis B × phase stratum, fresh random 9-digit seed), completes all **13 mandatory narrative fields** (including mandatory Section 3.8) and `patient_agenda`, removes temporary working files, and prints the saved paths.
 3. Press any key to close the window (when double-clicked).
 
 ### macOS / Linux (`run_generate_profile.command`)
@@ -87,55 +88,81 @@ Once `OPENAI_API_KEY` is configured, you can generate a complete, ready-to-use p
    ```bash
    ./run_generate_profile.command
    ```
-2. Terminal runs the exact same 5-layer DAG + dual-LLM pipeline and prints the saved `.json` file path.
+2. Terminal runs the exact same stratified 5-layer DAG + dual-LLM pipeline and prints the saved paths.
 
-### Where Your Patient File Appears
+### Output Folder Layout (Strictly Two Folders, Zero Extra Files)
 
-- **First click:** Saves **`output/syn_0001.json`** (1 standalone JSON file for 1 patient).
-- **Repeated clicks:** Never overwrites existing patients! If `output/syn_0001.json` already exists, the next single-patient click automatically writes **`output/syn_0001_seed<seed>_<YYYYMMDD_HHMMSS>.json`** alongside it.
+Under `output/` (or any custom `--out-dir`), the pipeline creates **only two folders** and **zero extra sidecar/wrapper files**:
+
+```text
+output/
+├── synthetic/
+│   ├── syn_0001.json              # Patient 1 raw 5-layer DAG data file (with full Axis A × Axis B stratum)
+│   └── syn_0002.json              # Patient 2 raw 5-layer DAG data file (on next click or --n 2)
+└── translated/
+    ├── syn_0001.translated.json   # Patient 1 clean translated JSON (1_basic_info..8_personal_routines_and_style + patient_agenda)
+    └── syn_0002.translated.json   # Patient 2 clean translated JSON
+```
+
+- **First click:** Saves **`output/synthetic/syn_0001.json`** and **`output/translated/syn_0001.translated.json`**.
+- **Repeated clicks:** Never overwrites existing patients and never creates nested timestamp folders! Subsequent runs into the same `--out-dir` automatically advance to the next available patient index (`syn_0002`, `syn_0003`, …) with matching stems across `synthetic/` and `translated/`.
 
 ---
 
-## 4. Generating Multiple Patients & Customizing Parameters
+## 4. Axis A × Axis B Stratification (`stratum`) & Customizing Parameters
 
-Both one-click launchers (`run_generate_profile.bat` / `run_generate_profile.command`) and the Python entrypoint (`profile_translator/tools/generate_profiles.py`) accept optional CLI flags. **No matter how many patients you generate, every patient is saved to its own separate `.json` file.**
+### Why `stratum` Combines Stroke Severity (Axis A) and Cognitive Status (Axis B)
 
-### Generate `N` Separate Patient JSON Files (`--n`)
+In clinical post-stroke cognitive impairment (PSCI) cohorts, **acute index-stroke neurological severity (Axis A: `stroke.severity` — admission NIHSS `mild` 0–4, `moderate` 5–15, `severe` > 15)** and **post-stroke cognitive status (Axis B: `cognition.overall` — `mild_vci` vs. `major_vci`)** have a **probabilistic association rather than a 1-to-1 deterministic relationship**:
+
+- **Mild stroke with Major VCI (`mild_stroke_major_vci`):** A patient with a mild acute motor/NIHSS presentation can still develop Major VCI (post-stroke dementia level) through clinically established pathways enforced by **Gate 1 rule `G1.11`**—specifically recurrent stroke (`recurrent_stroke`), cumulative subcortical small-vessel disease (`subcortical_svd`), a strategic thalamic or medial-temporal infarct (`strategic_infarct`), or low pre-stroke cognitive reserve (`low_cognitive_reserve`).
+- **Severe stroke with Mild VCI (`severe_stroke_mild_vci`):** Conversely, a patient with a severe acute focal deficit can remain at the Mild VCI level when key language/executive networks and cognitive reserve are relatively preserved.
+
+If you sample unconditionally (`--mode natural`), draws cluster in modal combinations and leave `stratum.locks` empty. Therefore, `generate_profiles.py` (and both one-click launchers) **defaults to 12-cell stratified quota sampling** across **3 stroke severities (`mild`, `moderate`, `severe`) × 2 cognitive statuses (`mild_vci`, `major_vci`) × 2 recovery phases (`subacute`, `chronic`)**, using exact conditional rejection sampling in the 5-layer DAG so **every patient in both `synthetic/` and `translated/` carries an explicit, non-empty `stratum`**:
+
+```json
+"stratum": {
+  "cell": "mild_stroke_major_vci_chronic",
+  "stroke_severity": "mild",
+  "cognitive_status": "major_vci",
+  "phase": "chronic",
+  "locks": [
+    "2_stroke_severity_course.nihss_severity=mild",
+    "3_cognition.overall_vci=major_vci",
+    "2_stroke_severity_course.phase=chronic"
+  ]
+}
+```
+
+*(Even when `--mode natural`, `--where`, or legacy Stage-1 files are used, `enrich_stratum()` derives `stroke_severity`, `cognitive_status`, `phase`, and canonical `cell` directly from the profile so `stratum` is never blank.)*
+
+### Targeting Specific Strata, Generating `N` Patients, & DAG Queries
+
+Both launchers (`run_generate_profile.bat` / `run_generate_profile.command`) and `profile_translator/tools/generate_profiles.py` accept all CLI options:
 
 ```bash
-# Windows
+# Generate 5 stratified patients -> output/synthetic/syn_0001..0005.json & output/translated/syn_0001..0005.translated.json
 .\run_generate_profile.bat --n 5
-
-# macOS / Linux
 ./run_generate_profile.command --n 5
 
-# Or directly with Python into a specific output folder
-python -B profile_translator/tools/generate_profiles.py --n 5 --out-dir output/cohort_5
-```
+# Balanced 12-patient cohort covering all 12 (3 stroke_severity × 2 cognitive_status × 2 phase) strata (1 per cell)
+python -B profile_translator/tools/generate_profiles.py --n 12 --seed 20261215 --out-dir output/balanced_12
 
-Result inside `output/cohort_5/` (or `output/` when empty, or `output/batch_<timestamp>_seed<seed>/` if `output/` already has earlier files):
+# Target a specific 6-cell Axis A × Axis B combination (automatically balances subacute / chronic):
+#   Choices: mild_stroke_mild_vci, mild_stroke_major_vci,
+#            moderate_stroke_mild_vci, moderate_stroke_major_vci,
+#            severe_stroke_mild_vci, severe_stroke_major_vci
+python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_major_vci --seed 101 --out-dir output/mild_major
 
-```text
-output/cohort_5/
-├── syn_0001.json   # Patient 1 only (psci_patient_profile/1.0)
-├── syn_0002.json   # Patient 2 only (psci_patient_profile/1.0)
-├── syn_0003.json   # Patient 3 only (psci_patient_profile/1.0)
-├── syn_0004.json   # Patient 4 only (psci_patient_profile/1.0)
-└── syn_0005.json   # Patient 5 only (psci_patient_profile/1.0)
-```
+# Target an exact 12-cell stratum (locking stroke severity, cognitive status, AND recovery phase)
+python -B profile_translator/tools/generate_profiles.py --n 1 --stratum severe_stroke_mild_vci_subacute --out-dir output/custom_cell
 
-### Reproducible Seeds, Conditional DAG Queries (`--where`), & Quotas
+# Use the 3×2 backbone quota preset (explicitly splits mild_stroke_major_vci into recurrent & strategic-infarct pathways)
+python -B profile_translator/tools/generate_profiles.py \
+  --quota-file synthetic_profile_generator/presets/quota_3x2_backbone.yaml \
+  --out-dir output/backbone_12
 
-Because the full 5-layer DAG generator is bundled, you can lock clinical attributes, filter VCI severity, switch population priors, or sample exact stratified quotas:
-
-```bash
-# Reproducible single patient at an explicit file path (--out is strictly for --n 1)
-python -B profile_translator/tools/generate_profiles.py --n 1 --seed 42 --out output/patient_seed42.json
-
-# Filter mild or major VCI shorthand (3 separate per-patient JSON files)
-python -B profile_translator/tools/generate_profiles.py --n 3 --cognition mild --seed 101 --out-dir output/mild_3
-
-# 5-layer DAG conditional query (--where): lock chronic moderate stroke + major VCI + severe executive deficit
+# Fine-grained 5-layer DAG conditional query (--where)
 python -B profile_translator/tools/generate_profiles.py \
   --n 4 \
   --seed 20261215 \
@@ -149,151 +176,192 @@ python -B profile_translator/tools/generate_profiles.py \
   --where basic.age>=60 basic.age<=75 \
   --out-dir output/spectrum_5
 
-# Stratified quota preset (10 diverse patients -> 10 separate syn_0001.json .. syn_0010.json files)
-python -B profile_translator/tools/generate_profiles.py \
-  --quota-file synthetic_profile_generator/presets/quota_diverse_10.yaml \
-  --out-dir output/quota_10
+# Unconstrained epidemiological prior (--mode natural; stratum metadata is still auto-populated)
+python -B profile_translator/tools/generate_profiles.py --n 5 --mode natural --seed 7 --out-dir output/natural_5
 ```
 
 ### Offline Mode (Zero API Calls)
 
-To test the entire pipeline offline without an API key (uses deterministic local narrative templates and rule-based `[Patient Agenda]` extraction):
+To test the entire pipeline offline without an API key (uses deterministic local narrative templates for all **13 mandatory narrative fields including Section 3.8** and rule-based `patient_agenda` derivation):
 
 ```bash
 python -B profile_translator/tools/generate_profiles.py --n 3 --seed 42 --persona-mode local --out-dir output/offline_3
 ```
 
-### Translating Existing Stage-1 Raw Profiles (`profile_translator/translate.py`)
+### Translating Existing Raw Stage-1 Profiles (`profile_translator/translate.py --clean-dir`)
 
-If you already generated raw Stage-1 7-block skeleton JSONs using `synthetic_profile_generator/synthetic.py`, pass `--patients-only` to `profile_translator/translate.py` to translate them into clean per-patient `<case>.json` files:
+If you already generated raw Stage-1 JSON files in a folder or batch file, pass `--clean-dir` to `profile_translator/translate.py` to output **only** clean `<case>.translated.json` files (with mandatory Section 3.8, embedded `patient_agenda`, no `salient_bottleneck_hints`, and zero sidecar report files):
 
 ```bash
-# 1. Run Stage-1 5-layer DAG sampler standalone (writes raw 7-block skeletons)
-python -B synthetic_profile_generator/synthetic.py --mode natural --n 3 --seed 7 --out output/raw_stage1_batch.json
-
-# 2. Translate raw batch into 3 separate clean per-patient JSON files (output/translated_patients/syn_0001.json .. syn_0003.json)
 python -B profile_translator/translate.py \
-  --input output/raw_stage1_batch.json \
+  --input output/synthetic \
   --persona-mode llm \
   --agenda-mode llm \
-  --patients-only \
-  --output output/translated_patients
+  --clean-dir output/translated
 ```
 
 ### CLI Reference (`generate_profiles.py` / Launchers)
 
 | Flag | Default | Description |
 |---|---|---|
-| `--n N` | `1` | Number of synthetic patients to generate (produces `N` separate `.json` files) |
-| `--seed SEED` | random 9-digit | Integer seed for reproducible DAG sampling |
-| `--out FILE` | auto | Explicit `.json` path for a **single** patient (`--n 1` only; rejected when `--n > 1`) |
-| `--out-dir DIR` | `output/` | Directory for per-patient `<case>.json` files |
-| `--persona-mode {llm,local,check,draft}` | `llm` | `llm` completes the 9 narrative fields via API; `local` completes them offline |
-| `--agenda-mode {auto,llm,local}` | `auto` | `auto` uses `llm` when `--persona-mode llm`, else `local` |
-| `--no-agenda` | off | Omit `[Patient Agenda]` derivation |
-| `--provider {auto,openai,openrouter}` | `auto` | Checks `OPENAI_API_KEY` first, then `OPENROUTER_API_KEY` |
+| `--n N` | `1` | Number of patients to generate (writes `N` files in `synthetic/` and `N` matching files in `translated/`) |
+| `--seed SEED` | random 9-digit | Integer seed for reproducible DAG sampling and stratum shuffling |
+| `--out-dir DIR` (`--out-root`) | `output/` | Output root directory containing strictly `synthetic/` and `translated/` |
+| `--out FILE` | none | Explicit `.json` path for a **single** translated patient (`--n 1` only) |
+| `--stratum NAME` | 12-cell auto | Target a 6-cell Axis A × Axis B stratum (e.g., `mild_stroke_major_vci`) or 12-cell stratum (`..._subacute` / `..._chronic`) |
+| `--mode {quota,query,natural}` | `quota` (12-cell) | Sampling mode; pass `--mode natural` for unconstrained epidemiological sampling |
+| `--quota-file YAML` | none | Custom quota YAML preset (e.g., `synthetic_profile_generator/presets/quota_3x2_backbone.yaml`) |
+| `--where EXPR [EXPR ...]` | none | 5-layer DAG conditional locks (e.g., `stroke.phase=chronic`, `basic.age>=65`) |
+| `--cognition {mild,major}` | none | Shorthand conditional lock for `cognition.overall=mild_vci` or `major_vci` |
 | `--population-mode {rehab_eligible,clinical_spectrum}` | `rehab_eligible` | 5-layer DAG population eligibility & TYB mixture prior |
-| `--cognition {mild,major}` | none | Shorthand lock for `cognition.overall=mild_vci` or `major_vci` |
-| `--where EXPR [EXPR ...]` | none | 5-layer DAG conditional locks (e.g., `stroke.phase=chronic`, `basic.age>=65`, `stroke.hemisphere=left_hemisphere\|right_hemisphere`) |
-| `--quota-file YAML` | none | Stratified quota preset (e.g., `synthetic_profile_generator/presets/quota_diverse_10.yaml`) |
-| `--keep-intermediate` | off | Retain Stage-1 raw batch and legacy translation subfolders alongside per-patient JSONs |
+| `--persona-mode {llm,local,check,draft}` | `llm` | Completes & validates all **13 mandatory narrative fields** (9 clinical + 4 Section 3.8 fields) via API (`llm`) or offline (`local`) |
+| `--agenda-mode {auto,llm,local}` | `auto` | `auto` uses `llm` when `--persona-mode llm`, else `local` |
+| `--no-agenda` | off | Leave `patient_agenda.items` empty (`[]`) |
+| `--provider {auto,openai,openrouter}` | `auto` | Checks `OPENAI_API_KEY` first, then `OPENROUTER_API_KEY` |
+| `--keep-intermediate` | off | Retain intermediate run work directory and sidecar reports for debugging |
 
 ---
 
-## 5. Single-Patient JSON Schema (`psci_patient_profile/1.0`)
+## 5. Clean Translated JSON Structure (`output/translated/<case>.translated.json`)
 
-Each generated `.json` file describes **strictly one patient** with 14 clean top-level fields (and **no `"cases"` array**):
+Each file in `output/translated/<case>.translated.json` represents **strictly one patient** with **11 flat, clean top-level keys**—no outer wrapper, no embedded raw profile copy, and no hash/report clutter:
+
+- **`7_self_perception` is streamlined to 5 keys:** Internal Stage-1 sampling hints (`salient_bottleneck_hints`) are **completely removed** from `<case>.translated.json`, leaving only `awareness`, `own_words_main_complaint`, `biggest_worry`, `rehab_goal`, and `strategies_in_use`.
+- **`8_personal_routines_and_style` (Section 3.8) is ALWAYS mandatory:** Every translated patient JSON is guaranteed to include non-empty, validated third-person prose for all 4 Section 3.8 items (`everyday_rhythm`, `familiar_moment`, `habitual_outlook`, `interpersonal_style`), bringing mandatory personal narrative fields to **13 total** (`pre_stroke_work_and_roles`, `residual_physical_problems`, `mobility_and_social_change`, `who_helps_and_how`, `personality_or_behaviour_change`, the 4 `7_self_perception` personal narrative fields, and the 4 `8_personal_routines_and_style` fields).
+- **`patient_agenda` is merged directly into the translated JSON:** No separate `patient_agendas.json` file is needed.
 
 ```json
 {
-  "schema": "psci_patient_profile/1.0",
-  "translator_version": "0.1.0",
-  "created_at_utc": "2026-12-15T16:15:00+00:00",
-  "provider": "openai",
-  "profile_id": "SYN-0001",
-  "case_key": "syn_0001",
-  "replacement": {
-    "patient_section3_markdown": "# 3 Patient profile\n\nUse this full record to portray the person...\n\n## 3.1 Basic information (background for the role)\n...",
-    "patient_agenda_markdown": "[Patient Agenda]\nThe following points reflect what matters to this person...\n- ...",
-    "therapist_section3_markdown": "# 3 Patient profile\n\nClinical information available to the therapist...\n\n## 3.1 Basic information\n...",
-    "anchors": {
-      "patient_section3": {
-        "start_heading": "# 3 Patient profile",
-        "before_heading": "# 4 Patient rules"
-      },
-      "patient_agenda": {
-        "start_heading": "[Patient Agenda]",
-        "before_heading": "# 5 Session"
-      },
-      "therapist_section3": {
-        "start_heading": "# 3 Patient profile",
-        "before_heading": "# 4 Therapist rules"
-      }
+  "id": "SYN-0001",
+  "stratum": {
+    "cell": "mild_stroke_major_vci_subacute",
+    "stroke_severity": "mild",
+    "cognitive_status": "major_vci",
+    "phase": "subacute",
+    "locks": [
+      "2_stroke_severity_course.nihss_severity=mild",
+      "3_cognition.overall_vci=major_vci",
+      "2_stroke_severity_course.phase=subacute"
+    ]
+  },
+  "1_basic_info": {
+    "age": 69,
+    "sex": "male",
+    "ethnicity": "chinese",
+    "education_years": 10,
+    "language": "English",
+    "married": true,
+    "living_with_helper": false,
+    "living_with_family": true,
+    "caregiver_role": "Spouse or partner is the main caregiver.",
+    "hypertension": true,
+    "hyperlipidaemia": true,
+    "diabetes": false,
+    "pre_stroke_work_and_roles": "Retired store supervisor who used to check delivery dockets and handle household utility bills with his wife."
+  },
+  "2_stroke_severity_course": {
+    "phase": "Subacute phase: between 2 weeks and 6 months after the stroke, when active recovery and rehabilitation are still under way.",
+    "time_since_stroke_months": 4,
+    "time_since_stroke_years": 0.33,
+    "subtype": "Ischaemic stroke: a blood clot or narrowed artery blocked blood flow to part of the brain.",
+    "recurrence": "Recurrent stroke: has had at least one earlier stroke before the most recent event.",
+    "nihss_severity": "Mild stroke at onset (National Institutes of Health Stroke Scale, NIHSS, 0 to 4 on hospital admission): limited initial neurological deficit.",
+    "nihss_score": "NIHSS 3 at acute stroke onset (hospital admission), a mild initial neurological deficit on the National Institutes of Health Stroke Scale (0-42, higher is worse). This score shows how severe the stroke was at onset, not the present level of everyday disability; present function is given by the mRS below.",
+    "hemisphere_archetype": "Subcortical or small-vessel stroke pattern: affects deep white-matter pathways; commonly slows thinking and executive control without classic cortical aphasia or neglect.",
+    "strategic_location": "none",
+    "mrs_current": "mRS 2 on the modified Rankin Scale of current everyday independence (0-6): slight disability; unable to carry out all previous activities, but able to look after own affairs without assistance.",
+    "residual_physical_signs": [
+      "Mild balance unsteadiness when turning quickly or walking on uneven ground."
+    ],
+    "residual_physical_problems": "Walks independently indoors and around the block at an unhurried pace, pausing briefly when turning corners."
+  },
+  "3_cognition": {
+    "overall_vci": "Major vascular cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
+    "major_vci_pathway": [
+      "recurrent_stroke",
+      "subcortical_svd"
+    ],
+    "domains": {
+      "executive": "Moderately reduced executive function: clear difficulty planning multi-step tasks, organising steps in order, or adapting when plans change.",
+      "attention": "Mildly reduced attention and processing speed: takes slightly longer to follow rapid conversation or multi-part instructions, especially when tired.",
+      "memory": "Moderately reduced memory: often forgets recent conversations, messages or errands unless written down and prompted.",
+      "verbal_language": "Verbal language intact: understanding, word-finding and sentence formation are not recorded as impaired.",
+      "visuospatial": "Visuospatial skills intact: judging space, layout and object position is not recorded as impaired."
     },
-    "hashes": {
-      "agenda_sha256": "...",
-      "patient_section3_sha256": "...",
-      "therapist_section3_sha256": "..."
-    }
+    "moca_total": "MoCA 18/30 (Montreal Cognitive Assessment) from the clinical screening before the programme. This is a team record only: the score is not known to or recited by the patient, actual strengths and weaknesses follow the domain descriptions above, and item subscores are not inferred from the total.",
+    "trajectory": "Cognition stable: thinking abilities have remained steady over recent weeks."
+  },
+  "4_daily_life_func": {
+    "need_assistance_level": "Independent in basic self-care such as washing, dressing and eating, while needing reminders or supervision for complex household tasks.",
+    "cognitive_iadls": {
+      "money": "Needs help or double-checking for bills, banking and larger payments, while handling small cash purchases.",
+      "medication": "Needs a pillbox setup or reminders from someone else to take medicines accurately on schedule.",
+      "appointments": "Needs someone else to track clinic dates and remind them ahead of time.",
+      "shopping": "Can pick up a few familiar items nearby with a short written list, while larger shopping is shared."
+    },
+    "rtw_readiness": "Retired from paid work; returning to work is not a current issue.",
+    "mobility_and_social_change": "Still goes downstairs for morning kopitiam tea on familiar paths, though he avoids crowded bus interchanges and busy errands.",
+    "who_helps_and_how": "His wife sets out his weekly pillbox, checks utility bills before payment, and writes clinic dates on the kitchen wall calendar."
+  },
+  "5_emotion_associated": {
+    "depression": "Mild low mood: occasional discouragement about slower thinking, without pervasive hopelessness.",
+    "anxiety": "Mild situational worry about making mistakes with tablets or household bills.",
+    "fatigue": "Mild post-stroke fatigue: manageable during quiet morning routines, with mental tiredness building late in the afternoon.",
+    "sleep_disturbance": "No significant sleep disturbance recorded.",
+    "personality_or_behaviour_change": "Slightly quieter and more cautious when given multi-step instructions, preferring one clear point at a time."
+  },
+  "6_communication": {
+    "aphasia": "No aphasia: understanding and sentence structure are intact.",
+    "word_finding_or_repair": "Word-finding pauses or self-corrections are rare.",
+    "follow_up": "Follows clear everyday questions well, needing an occasional recap only when several steps are bundled together.",
+    "topic_maintenance": "Stays on topic well.",
+    "conversational_stamina": "Maintains steady focus through most of a session, slowing slightly toward the end.",
+    "turn_length": "Reply length varies: short answers to simple questions and a few sentences on familiar or meaningful topics."
+  },
+  "7_self_perception": {
+    "awareness": "Partial awareness: notices some everyday slips such as forgetting a message, while underestimating how much structure comes from family reminders.",
+    "own_words_main_complaint": "Says his head feels slower when juggling two tasks at once and that recent reminders slip away if nobody writes them down.",
+    "biggest_worry": "Worries about mixing up his morning tablets again and making his wife hover over every small routine.",
+    "rehab_goal": "Wants a simple, reliable way to check off his own morning tablets and daily errands without constant prompting.",
+    "strategies_in_use": "Checks the kitchen wall calendar over breakfast and carries a small folded note slip when picking up bread downstairs."
+  },
+  "8_personal_routines_and_style": {
+    "everyday_rhythm": "Keeps mornings for breakfast, light flat tidying and a short walk downstairs, then rests indoors through the warmer mid-afternoon hours before watching evening news with his wife.",
+    "familiar_moment": "A few weeks ago he reached for his morning tablets twice after losing track of whether he had eaten breakfast, prompting his wife to keep the weekly pillbox beside the kettle.",
+    "habitual_outlook": "Values practical self-reliance in familiar household routines and dislikes feeling supervised over small everyday tasks.",
+    "interpersonal_style": "Polite and understated at first, giving brief reassuring answers to broad questions while opening up honestly when asked concrete, one-step questions about daily routines."
   },
   "patient_agenda": {
-    "schema": "patient_agendas/1",
-    "audience": "patient_only",
-    "source": "llm",
-    "guidance": "...",
-    "items": ["..."],
-    "count": 3,
-    "basis_sha256": "...",
-    "agenda_sha256": "..."
-  },
-  "persona_patch": {
-    "schema": "acl_sp_manual_6_seeds/1.0",
-    "id": "SYN-0001",
-    "basis_sha256": "...",
-    "patch": {
-      "1_basic_info.pre_stroke_work_and_roles": "...",
-      "2_stroke_severity_course.residual_physical_problems": "...",
-      "4_daily_life_func.mobility_and_social_change": "...",
-      "4_daily_life_func.who_helps_and_how": "...",
-      "5_emotion_associated.personality_or_behaviour_change": "...",
-      "7_self_perception.own_words_main_complaint": "...",
-      "7_self_perception.biggest_worry": "...",
-      "7_self_perception.rehab_goal": "...",
-      "7_self_perception.strategies_in_use": "..."
-    }
-  },
-  "section3": { "schema": "section3/1", "profile_id": "SYN-0001", "...": "..." },
-  "translated_profile": { "id": "SYN-0001", "1_basic_info": {}, "...": "..." },
-  "raw_profile": { "id": "SYN-0001", "1_basic_info": {}, "...": "..." },
-  "hashes": {
-    "agenda_sha256": "...",
-    "patient_section3_sha256": "...",
-    "therapist_section3_sha256": "...",
-    "persona_basis_sha256": "...",
-    "agenda_basis_sha256": "...",
-    "raw_profile_sha256": "...",
-    "translated_profile_sha256": "...",
-    "section3_json_sha256": "..."
-  },
-  "completeness": { "id": "SYN-0001", "ready": true, "...": "..." }
+    "guidance": "These are things you care about. When it feels natural, they may show in what you say, choose or turn down. It’s fine if none come up. There’s no need to keep track or make anything happen. Don’t change the subject, force a disagreement or bring something up at the end just to cover it.",
+    "items": [
+      "Having a say in your own morning tablet routine without constant reminders.",
+      "Showing your wife you can still handle simple daily errands safely."
+    ]
+  }
 }
 ```
 
 ---
 
-## 6. How to Use a Patient JSON to Replace Scenario Prompts (`patient.txt` & `therapist.txt`)
+## 6. How to Use `<case>.translated.json` to Replace Scenario Prompts (`patient.txt` & `therapist.txt`)
 
-Profile-neutral scenario prompt pairs (`patient.txt` and `therapist.txt`) keep scenario instructions in Sections 1, 2, 4 (`[General rules]`), and 5, while isolating all patient-specific clinical facts and priorities into three drop-in Markdown blocks inside `patient_doc["replacement"]`:
+Profile-neutral scenario prompt pairs (`patient.txt` and `therapist.txt`) keep scenario instructions in Sections 1, 2, 4 (`[General rules]`), and 5, while dynamically rendering `# 3 Patient profile` and `[Patient Agenda]` directly from `output/translated/<case>.translated.json` with strict role visibility:
 
-| Replacement Field | Target Prompt & Section | Visibility & Contents |
-|---|---|---|
-| `replacement["patient_section3_markdown"]` | **`patient.txt`**: `# 3 Patient profile` up to `# 4 Patient rules` | **Patient Actor:** Intro + `3.1`–`3.3 (background for the role)` + `3.4`–`3.7 (patient only)` (+ `3.8` if Stage-2 routines/anchors exist) |
-| `replacement["patient_agenda_markdown"]` | **`patient.txt`**: `[Patient Agenda]` at the end of Section 4, right before `# 5 Session` | **Patient Only:** `[Patient Agenda]` guidance + 1–5 bullet priorities (or `""` if 0 items, cleanly omitting the block) |
-| `replacement["therapist_section3_markdown"]` | **`therapist.txt`**: `# 3 Patient profile` up to `# 4 Therapist rules` | **Therapist Only (Shared Record):** Therapist intro + `3.1`–`3.3` clinical summary only (never exposes private complaints, worries, or agenda) |
+| Rendered Section | Source Key in `<case>.translated.json` | `patient.txt` | `therapist.txt` |
+|---|---|---|---|
+| **`3.1 Basic information`** | `1_basic_info` | Included (`background for the role`) | Included (shared record) |
+| **`3.2 Stroke and course`** | `2_stroke_severity_course` (+ comorbidities from `1_basic_info`) | Included (`background for the role`) | Included (shared record) |
+| **`3.3 Cognitive profile`** | `3_cognition` | Included (`background for the role`) | Included (shared record) |
+| **`3.4 Impact on daily life`** | `4_daily_life_func` | Included (`patient only`) | **Withheld** |
+| **`3.5 Associated problems`** | `5_emotion_associated` | Included (`patient only`) | **Withheld** |
+| **`3.6 The patient's own view`** | `7_self_perception` (5 clean keys; no `salient_bottleneck_hints`) | Included (`patient only`) | **Withheld** |
+| **`3.7 Communication`** | `6_communication` | Included (`patient only`) | **Withheld** |
+| **`3.8 Personal routines, experiences and interaction style`** | `8_personal_routines_and_style` (**4 mandatory items**: `Everyday rhythm`, `A familiar moment`, `Habitual outlook`, `Interpersonal style`) | **ALWAYS included (`patient only`; mandatory, never omitted)** | **Strictly withheld (0 lines)** |
+| **`[Patient Agenda]`** (end of `# 4 Patient rules`, before `# 5 Session`) | `patient_agenda` (`guidance` + `items`) | Included when `items` non-empty (cleanly omitted if `[]`) | **Strictly withheld** |
 
-### Method A — Using the Built-In `splice_scenario_prompts()` Helper (Recommended)
+### Method A — Direct Splicing with `splice_scenario_prompts()` (Recommended)
 
-Run from the repository root (or add the repository root to `PYTHONPATH`):
+`splice_scenario_prompts()` accepts `output/translated/<case>.translated.json` directly, automatically builds mandatory `3.1`–`3.8` (`patient.txt`), `[Patient Agenda]` (`patient.txt`), and shared `3.1`–`3.3` (`therapist.txt`), asserts that mandatory Section 3.8 is present in `patient.txt` and completely absent from `therapist.txt`, and returns UTF-8 LF-normalized prompt texts:
 
 ```python
 import json
@@ -303,23 +371,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path("profile_translator").resolve()))
 from core.bundle import compute_finalized_manifest_hashes, splice_scenario_prompts
 
-# 1. Load one generated single-patient JSON file
-patient_doc = json.loads(Path("output/syn_0001.json").read_text(encoding="utf-8"))
+# 1. Load one clean translated patient JSON file
+translated_path = Path("output/translated/syn_0001.translated.json")
+translated_doc = json.loads(translated_path.read_text(encoding="utf-8"))
 
 # 2. Load any profile-neutral scenario prompt pair (patient.txt & therapist.txt)
 scenario_dir = Path("path/to/scenario_template")
 patient_template = (scenario_dir / "patient.txt").read_text(encoding="utf-8")
 therapist_template = (scenario_dir / "therapist.txt").read_text(encoding="utf-8")
 
-# 3. Splice Section 3 + [Patient Agenda] into patient.txt, and shared Section 3.1-3.3 into therapist.txt
+# 3. Splice # 3 Patient profile (mandatory 3.1-3.8) + [Patient Agenda] into patient.txt,
+#    and shared # 3 Patient profile (3.1-3.3 only, zero 3.8 leakage) into therapist.txt
 new_patient_txt, new_therapist_txt = splice_scenario_prompts(
     patient_template,
     therapist_template,
-    patient_doc["replacement"],
+    translated_doc,
 )
 
 # 4. Save the instantiated prompts with UTF-8 + LF line endings
-out_dir = Path("output/instantiated_scenarios") / f"{scenario_dir.name}_{patient_doc['case_key']}"
+case_stem = translated_path.name.removesuffix(".translated.json")
+out_dir = Path("output/instantiated_scenarios") / f"{scenario_dir.name}_{case_stem}"
 out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / "patient.txt").write_bytes(new_patient_txt.encode("utf-8"))
 (out_dir / "therapist.txt").write_bytes(new_therapist_txt.encode("utf-8"))
@@ -330,71 +401,40 @@ print("Saved prompts to:", out_dir)
 print("Manifest hashes:", manifest_hashes)
 ```
 
-To instantiate **multiple generated patients** across the same scenario template, simply loop over each patient's `.json` file:
+To instantiate **an entire cohort of translated patients** across a scenario template:
 
 ```python
-for patient_file in sorted(Path("output/cohort_5").glob("*.json")):
-    doc = json.loads(patient_file.read_text(encoding="utf-8"))
-    p_txt, t_txt = splice_scenario_prompts(patient_template, therapist_template, doc["replacement"])
-    case_dir = Path("output/instantiated_cohort") / doc["case_key"]
+for tr_file in sorted(Path("output/translated").glob("*.translated.json")):
+    doc = json.loads(tr_file.read_text(encoding="utf-8"))
+    p_txt, t_txt = splice_scenario_prompts(patient_template, therapist_template, doc)
+    case_stem = tr_file.name.removesuffix(".translated.json")
+    case_dir = Path("output/instantiated_cohort") / case_stem
     case_dir.mkdir(parents=True, exist_ok=True)
     (case_dir / "patient.txt").write_bytes(p_txt.encode("utf-8"))
     (case_dir / "therapist.txt").write_bytes(t_txt.encode("utf-8"))
 ```
 
-### Method B — Zero-Dependency Standalone Splicing via `replacement["anchors"]`
+### Method B — Inspecting Pre-Rendered Markdown Replacement Blocks (`build_replacement_blocks()`)
 
-If you copy generated `<case>.json` files into a separate simulator or evaluation repo, you can splice them using only Python's standard library (`json`, `re`, `pathlib`) without importing `profile_translator`:
+If you want to inspect or cache the exact Markdown strings (`patient_section3_markdown` with mandatory `3.1`–`3.8`, `patient_agenda_markdown`, `therapist_section3_markdown` with `3.1`–`3.3` only, heading anchors, and SHA-256 hashes) before splicing:
 
 ```python
 import json
-import re
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path("profile_translator").resolve()))
+from core.bundle import build_replacement_blocks, splice_scenario_prompts
 
-def replace_section(text: str, start_heading: str, before_heading: str, new_block: str) -> str:
-    pattern = re.compile(
-        rf"(?ms)^({re.escape(start_heading)}\n).*?(?=^{re.escape(before_heading)}(?:\n|\Z))"
-    )
-    out, count = pattern.subn(lambda _: new_block.strip() + "\n\n", text)
-    if count != 1:
-        raise ValueError(f"Expected 1 {start_heading!r} before {before_heading!r}, found {count}")
-    return out
+translated_doc = json.loads(Path("output/translated/syn_0001.translated.json").read_text(encoding="utf-8"))
+blocks = build_replacement_blocks(translated_doc)
 
+# Mandatory Section 3.8 is always present in patient_section3_markdown and absent in therapist_section3_markdown:
+assert "## 3.8 Personal routines, experiences and interaction style (patient only)" in blocks["patient_section3_markdown"]
+assert "## 3.8" not in blocks["therapist_section3_markdown"]
 
-def apply_patient_json(patient_txt: str, therapist_txt: str, patient_json_path: str | Path) -> tuple[str, str]:
-    doc = json.loads(Path(patient_json_path).read_text(encoding="utf-8"))
-    rep = doc["replacement"]
-    anc = rep["anchors"]
-
-    p_txt = patient_txt.replace("\r\n", "\n").replace("\r", "\n")
-    t_txt = therapist_txt.replace("\r\n", "\n").replace("\r", "\n")
-
-    # 1. Replace # 3 Patient profile in patient.txt
-    p_txt = replace_section(
-        p_txt,
-        anc["patient_section3"]["start_heading"],
-        anc["patient_section3"]["before_heading"],
-        rep["patient_section3_markdown"],
-    )
-
-    # 2. Replace (or omit if empty) [Patient Agenda] at the end of # 4 Patient rules before # 5 Session
-    m4 = re.search(rf"(?m)^{re.escape(anc['patient_section3']['before_heading'])}\n", p_txt)
-    m5 = re.search(rf"(?m)^{re.escape(anc['patient_agenda']['before_heading'])}(?:\n|\Z)", p_txt)
-    sec4 = p_txt[m4.start():m5.start()]
-    ag = re.search(rf"(?m)^{re.escape(anc['patient_agenda']['start_heading'])}(?:\n|\Z)", sec4)
-    sec4_base = sec4[:ag.start()].rstrip() if ag else sec4.rstrip()
-    agenda_md = rep["patient_agenda_markdown"].strip()
-    p_txt = p_txt[:m4.start()] + sec4_base + ("\n\n" + agenda_md + "\n\n" if agenda_md else "\n\n") + p_txt[m5.start():]
-
-    # 3. Replace # 3 Patient profile (shared 3.1-3.3 only) in therapist.txt
-    t_txt = replace_section(
-        t_txt,
-        anc["therapist_section3"]["start_heading"],
-        anc["therapist_section3"]["before_heading"],
-        rep["therapist_section3_markdown"],
-    )
-    return p_txt.rstrip("\n") + "\n", t_txt.rstrip("\n") + "\n"
+# blocks can also be passed directly into splice_scenario_prompts():
+# new_patient_txt, new_therapist_txt = splice_scenario_prompts(patient_template, therapist_template, blocks)
 ```
 
 ---
@@ -407,20 +447,20 @@ synthetic_patient_generator/
 ├── run_generate_profile.command     # macOS / Linux one-click launcher (LF, chmod +x)
 ├── requirements.txt                 # PyYAML>=6.0
 ├── synthetic_profile_generator/     # Full 5-layer DAG PSCI generator (v2.0.1)
-│   ├── synthetic.py                 # Stage-1 CLI (natural / query / quota / diagnostics)
+│   ├── synthetic.py                 # Stage-1 CLI (quota / query / natural / diagnostics)
 │   ├── instantiate_persona.py       # Stage-2 persona & daily-habit instantiator
 │   ├── render_prompts.py            # Offline role-prompt renderer & dictionary check
 │   ├── evidence_bank.yaml           # Tier 1-4 clinical parameter bank
 │   ├── persona_exemplars.yaml       # Stage-2 authoring exemplars
-│   ├── presets/                     # quota_diverse_10.yaml, quota_3x2_backbone.yaml
+│   ├── presets/                     # quota_3x2_backbone.yaml, quota_diverse_10.yaml
 │   ├── engine/                      # dag_sampler, distributions, validators, exporters, diagnostics
 │   └── tests/                       # 85 unit & statistical validation tests
-└── profile_translator/              # Clinical dictionary & dual-LLM translator (v0.1.0)
-    ├── translate.py                 # Translator CLI (--patients-only, --check-coverage)
-    ├── tools/generate_profiles.py   # End-to-end per-patient clean JSON generator
-    ├── core/                        # bundle.py, translator.py, persona.py, agenda.py, llm_reviewer.py
-    ├── spec/                        # 105-entry dictionary, 60-leaf field routing, scenarios
-    └── tests/                       # 75 offline unit & mock-transport tests
+└── profile_translator/              # Clinical dictionary & mandatory-3.8 translator (v0.1.0)
+    ├── translate.py                 # Translator CLI (--clean-dir, --patients-only, --check-coverage)
+    ├── tools/generate_profiles.py   # End-to-end two-folder (synthetic/ & translated/) generator
+    ├── core/                        # bundle.py, translator.py, renderer.py, persona.py, agenda.py
+    ├── spec/                        # 105-entry dictionary, 64-leaf field routing, scenarios
+    └── tests/                       # 82 offline unit & mock-transport tests
 ```
 
 Run the complete verification suites offline (0 real API calls, 0 network requests):

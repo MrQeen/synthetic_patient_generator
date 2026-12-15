@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
+# One-click PSCI synthetic patient generator + translator (macOS / Linux)
+# Outputs strictly two clean folders under output/ (zero extra files):
+#   output/synthetic/<case>.json            (raw 5-layer DAG profile with Axis A x Axis B stratum)
+#   output/translated/<case>.translated.json (clean translated profile with mandatory Section 3.8 & patient_agenda)
+
 cd "$(dirname "$0")" || exit 1
 ROOT_DIR="$(pwd)"
 
@@ -55,12 +60,13 @@ if [ "$#" -eq 0 ]; then
     echo "========================================================================" >&2
     echo " [ERROR] OPENAI_API_KEY is not configured." >&2
     echo "========================================================================" >&2
-    echo " Set your OpenAI API key using ONE of these two methods:" >&2
+    echo " Set your API key using ONE of these two methods:" >&2
     echo "" >&2
     echo "   1. Create a .env file in this folder:" >&2
     echo "        $ROOT_DIR/.env" >&2
     echo "      containing:" >&2
     echo "        OPENAI_API_KEY=your_openai_api_key_here" >&2
+    echo "      (or OPENROUTER_API_KEY=your_openrouter_key_here)" >&2
     echo "" >&2
     echo "   2. Or export it in your terminal before running:" >&2
     echo "        export OPENAI_API_KEY=your_openai_api_key_here" >&2
@@ -72,9 +78,7 @@ if [ "$#" -eq 0 ]; then
     --agenda-mode llm \
     --out-dir "$OUT_DIR"
 else
-  "$PYTHON_BIN" -B -u "$PROFILE_SCRIPT" \
-    --out-dir "$OUT_DIR" \
-    "$@"
+  "$PYTHON_BIN" -B -u "$PROFILE_SCRIPT" "$@"
 fi
 EXIT_CODE=$?
 exit "$EXIT_CODE"

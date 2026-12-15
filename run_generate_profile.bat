@@ -3,6 +3,11 @@ setlocal EnableExtensions
 
 chcp 65001 >nul
 
+rem One-click PSCI synthetic patient generator + translator (Windows)
+rem Outputs strictly two clean folders under output\ (zero extra files):
+rem   output\synthetic\<case>.json            (raw 5-layer DAG profile with Axis A x Axis B stratum)
+rem   output\translated\<case>.translated.json (clean translated profile with mandatory Section 3.8 & patient_agenda)
+
 set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 
@@ -58,14 +63,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
+pushd "%ROOT_DIR%"
+if errorlevel 1 (
+    echo [ERROR] Failed to enter repository root: "%ROOT_DIR%"
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
+    exit /b 1
+)
+
 if "%~1"=="" (
     %PY_CMD% -B -c "import sys; sys.path.insert(0, r'%ROOT_DIR%\profile_translator'); import translate as t; cfg = t.load_config(); _, _, k = t.resolve_llm_config(cfg); sys.exit(0 if k else 2)" >nul 2>&1
-    if errorlevel 2 goto :missing_key
+    if errorlevel 2 (
+        popd
+        goto :missing_key
+    )
     %PY_CMD% -B -u "%PROFILE_SCRIPT%" --persona-mode llm --agenda-mode llm --out-dir "%OUT_DIR%"
 ) else (
-    %PY_CMD% -B -u "%PROFILE_SCRIPT%" --out-dir "%OUT_DIR%" %*
+    %PY_CMD% -B -u "%PROFILE_SCRIPT%" %*
 )
 set "RUN_EXIT=%ERRORLEVEL%"
+popd
 
 echo.
 if not "%RUN_EXIT%"=="0" (
@@ -81,12 +97,13 @@ exit /b 0
 echo ========================================================================
 echo  [ERROR] OPENAI_API_KEY is not configured.
 echo ========================================================================
-echo  Set your OpenAI API key using ONE of these two methods:
+echo  Set your API key using ONE of these two methods:
 echo.
 echo    1. Create a .env file in this folder:
 echo         %ROOT_DIR%\.env
 echo       containing:
 echo         OPENAI_API_KEY=your_openai_api_key_here
+echo       ^(or OPENROUTER_API_KEY=your_openrouter_key_here^)
 echo.
 echo    2. Or set OPENAI_API_KEY in your terminal environment before running.
 echo ========================================================================

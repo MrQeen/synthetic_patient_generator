@@ -1,6 +1,6 @@
 """Deterministic renderer: translated JSON + scenario JSON -> patient.txt / therapist.txt (5 sections) + manifest.
 
-Every profile line comes from <id>.translated.json. 3.1-3.3 are shared with the
+Single source of truth: every profile line comes from <id>.translated.json. 3.1-3.3 are shared with the
 therapist; 3.4-3.7 are written only to patient.txt. Files are UTF-8 with LF line endings.
 """
 from __future__ import annotations
@@ -10,8 +10,8 @@ import json
 import re
 from pathlib import Path
 
-from . import scale_templates
-from .translator import case_content, get_path, humanize_key
+from . import agenda, persona, scale_templates
+from .translator import case_content, get_path, humanize_key, iter_leaves
 
 SECTION_ORDER = ["3.1", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7"]
 SECTION_TITLES = {
@@ -48,7 +48,7 @@ def instance_id_for(profile_id: str, template: str = "{case}", scenario_id: str 
     case = re.sub(r"[^a-z0-9]+", "_", str(profile_id).lower()).strip("_") or "case"
     iid = template.format(case=case, scenario=scenario_id)
     if not SAFE_ID_RE.fullmatch(iid):
-        raise ValueError(f"instance id {iid!r} is not a safe instance id")
+        raise ValueError(f"instance id {iid!r} is not a safe patient_simulator id")
     return iid
 
 
@@ -85,6 +85,25 @@ class PatientRef:
 
 
 # --------------------------------------------------------------------------- section 3 builders
+
+
+def _extras(translated: dict, block: str, routing: dict) -> list[str]:
+    """Unregistered (future) fields of a block, appended at the end of its 3.x subsection."""
+    known = set(routing["fields"]) | set(routing.get("forward_compatible_fields", {}))
+    lines = []
+    for path, val in iter_leaves(translated.get(block, {}), block):
+        if path in known or val in ("", None, []):
+            continue
+        label = humanize_key(path.rsplit(".", 1)[-1])
+        if isinstance(val, bool):
+            text = "yes" if val else "no"
+        elif isinstance(val, list):
+            text = "; ".join(one_line(v).rstrip(".") for v in val if v not in ("", None))
+        else:
+            text = one_line(val)
+        if text:
+            lines.append(bullet(label, text))
+    return lines
 
 
 def _language(value: object) -> str:
@@ -134,7 +153,7 @@ def _basic(t: dict, ref: PatientRef, routing: dict) -> list[dict]:
         lines.append(bullet("Main caregiver", b["caregiver_role"]))
     if b.get("pre_stroke_work_and_roles"):
         lines.append(bullet("Work and roles before the stroke", b["pre_stroke_work_and_roles"]))
-    return lines
+    return lines + _extras(t, "1_basic_info", routing)
 
 
 def _stroke(t: dict, routing: dict) -> list[dict]:
@@ -171,9 +190,9 @@ def _stroke(t: dict, routing: dict) -> list[dict]:
     if present:
         txt = "; ".join(present)
         lines.append(bullet("Other health", txt[:1].upper() + txt[1:]))
-    elif all(b.get(key) is False for key, _ in names):
+    else:
         lines.append(bullet("Other health", "No hypertension, hyperlipidaemia or diabetes recorded"))
-    return lines
+    return lines + _extras(t, "2_stroke_severity_course", routing)
 
 
 def _cognition(t: dict, routing: dict) -> list[str]:
@@ -189,7 +208,7 @@ def _cognition(t: dict, routing: dict) -> list[str]:
         lines.append(bullet("Course", c["trajectory"]))
     if c.get("moca_total") not in ("", None):
         lines.append(bullet("Cognitive screening test", c["moca_total"]))
-    return lines
+    return lines + _extras(t, "3_cognition", routing)
 
 
 def _simple(t: dict, block: str, keys: list[tuple[str, str]], routing: dict) -> list[str]:
@@ -198,7 +217,7 @@ def _simple(t: dict, block: str, keys: list[tuple[str, str]], routing: dict) -> 
         v = get_path(t, f"{block}.{path}")
         if v not in ("", None):
             lines.append(bullet(label, v))
-    return lines
+    return lines + _extras(t, block, routing)
 
 
 def _daily(t, routing):
@@ -232,7 +251,7 @@ def _own_view(t, routing):
         lines.append(bullet("Personal complaints, worries and goals",
                             "None are pre-set in this profile; answer from the everyday facts in Sections 3.4 and 3.5 "
                             "and do not invent complicated past events"))
-    return lines
+    return lines + _extras(t, "7_self_perception", routing)
 
 
 def _communication(t, routing):
@@ -243,7 +262,7 @@ def _communication(t, routing):
 
 
 def build_sections(translated: dict, routing: dict, ref: PatientRef) -> dict[str, list[str]]:
-    translated = case_content(translated, routing)
+    translated = case_content(translated)
     return {
         "3.1": _basic(translated, ref, routing),
         "3.2": _stroke(translated, routing),
@@ -310,8 +329,9 @@ THERAPIST_RULES = [
 ]
 
 
-def render_patient(translated: dict, scenario: dict, routing: dict) -> str:
-    translated = case_content(translated, routing)
+def render_patient(translated: dict, scenario: dict, routing: dict, *,
+                   agenda_items: list[str] | None = None) -> str:
+    """Use supplied priorities, derive them from a full account, or pass [] to omit the block."""
     ref = PatientRef(translated)
     sections = build_sections(translated, routing, ref)
     if ref.has_name:
@@ -333,6 +353,11 @@ def render_patient(translated: dict, scenario: dict, routing: dict) -> str:
     extra = p.get("rules") or []
     if extra:
         lines += ["", "[Activity rules]"] + _bullets(ref.fill(r) for r in extra)
+    if agenda_items is None and all(not persona.missing(get_path(translated, key))
+                                    for key in persona.slot_paths(routing)):
+        agenda_items = agenda.compose(translated)
+    if agenda_items:
+        lines += ["", agenda.render(agenda_items)]
     lines += ["", "# 5 Session", "", "[Output]",
               "The conversation so far is supplied with speaker labels that identify who said each line. Return only "
               f"your next turn: {ref.possessive} actual spoken words, without a speaker label, quotation marks, stage "
@@ -343,7 +368,6 @@ def render_patient(translated: dict, scenario: dict, routing: dict) -> str:
 
 
 def render_therapist(translated: dict, scenario: dict, routing: dict) -> str:
-    translated = case_content(translated, routing)
     ref = PatientRef(translated)
     sections = build_sections(translated, routing, ref)
     th = scenario["therapist"]
@@ -375,7 +399,6 @@ def render_therapist(translated: dict, scenario: dict, routing: dict) -> str:
 def build_section3_json(translated: dict, routing: dict) -> dict:
     """Section 3 only, as data: 3.1-3.3 shared with the therapist, 3.4-3.7 patient only.
     The same items produce the '# 3' part of patient.txt / therapist.txt when those are rendered."""
-    translated = case_content(translated, routing)
     ref = PatientRef(translated)
     sections = build_sections(translated, routing, ref)
     return {
@@ -415,9 +438,11 @@ def manifest_entry(instance_id: str, scenario: dict, patient_txt: str, therapist
 
 
 def clean_manifest_entry(entry: dict) -> dict:
-    """Select the manifest fields used by role prompt readers."""
+    """Preserve runnable instance records when merging an older manifest."""
     out = {k: entry[k] for k in ("id", "category", "mode", "max_rounds", "patient_sha256", "therapist_sha256",
                                   "profile_id", "scenario_id") if k in entry}
+    if "profile_id" not in out and "source_profile_id" in entry:
+        out["profile_id"] = entry["source_profile_id"]
     return out
 
 

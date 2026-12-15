@@ -1,4 +1,4 @@
-"""Validate and apply per-case narrative patches without changing the source profile."""
+"""Per-case narrative completion. Only explicit LLM mode can request remote prose."""
 from __future__ import annotations
 
 import copy
@@ -7,13 +7,15 @@ import json
 import re
 from pathlib import Path
 
-from . import renderer
-from .translator import SECTION_KEYS, get_path, load_json, put_path
+from .llm_reviewer import LLMError
+from .translator import ProfileTranslator, TranslationError, get_path, load_json, set_path
 
 
-MODES = ("check", "draft")
-# Only the personal narratives are subject to the language restrictions.
-CODE = re.compile(r"\b[a-zA-Z0-9]+_[a-zA-Z0-9_]+\b")
+PATCH_SCHEMA = "acl_sp_manual_6_seeds/1.0"
+MODES = ("check", "local", "llm", "draft")
+# Match the simulator's two projection modes. These restrictions apply only to
+# the personal narratives, not to the clinician's structured scores in section 3.
+CODE = re.compile(r"\b[a-zA-Z0-9]+_[a-zA-Z0-9_]+\b|salient bottleneck hints", re.I)
 FORBIDDEN = re.compile(
     r"\b(?:NIHSS|mRS|MoCA|SDMT|DASS(?:-21)?|VCI|IADLs?|SMART|3Cs|SUAVE|SLEEPS|AS GOOD AS)\b"
     r"|(?i:\b(?:dementia|infarct|ischaemi[ca]|haemorrhag(?:ic|e)|hemiparesis|ataxia|dysarthria|"
@@ -26,9 +28,9 @@ PLACEHOLDER = re.compile(r"(?:n/?a|none|null|unknown|tbd|not (?:given|specified|
 
 
 def slot_paths(routing: dict) -> list[str]:
-    paths = [k for k, v in routing["fields"].items() if "narrative_section" in v]
+    paths = [k for k, v in routing["fields"].items() if v["tier"] == "0C"]
     if len(paths) != 9 or len({k.split(".")[-1] for k in paths}) != 9:
-        raise ValueError("Expected nine distinct registered narrative slots")
+        raise TranslationError("Expected nine distinct registered narrative slots")
     return paths
 
 
@@ -40,40 +42,28 @@ def read_patches(path: Path | None, paths: list[str]) -> dict:
     if path is None:
         return {}
     doc = load_json(path)
-    if not isinstance(doc, dict) or not isinstance(doc.get("profiles"), list):
-        raise ValueError("Expected a narrative patch document with a profiles list")
+    if not isinstance(doc, dict) or doc.get("schema", PATCH_SCHEMA) != PATCH_SCHEMA or not isinstance(doc.get("profiles"), list):
+        raise TranslationError("Expected a narrative patch document with a profiles list")
     result = {}
     for item in doc["profiles"]:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
-            raise ValueError("Every patch requires a case id")
+            raise TranslationError("Every patch requires a case id")
         pid, patch = item["id"], item.get("patch")
         if pid in result:
-            raise ValueError(f"Duplicate patch id: {pid}")
+            raise TranslationError(f"Duplicate patch id: {pid}")
         if not isinstance(patch, dict) or set(patch).difference(paths):
-            raise ValueError(f"{pid}: only the nine narrative keys may be patched")
+            raise TranslationError(f"{pid}: only the nine narrative keys may be patched")
         result[pid] = item
     return result
 
 
-def basis_hash(profile: dict, routing: dict, *, extended=False) -> str:
+def basis_hash(profile: dict, routing: dict) -> str:
     # IDs can recur across sampling batches. Bind exported patches to structured inputs.
-    basis = {key: get_path(profile, key) for key, rule in routing["fields"].items() if "narrative_section" not in rule}
-    if extended:
-        # Some input versions bind the patch to extra structured fields.
-        # Include them in the comparison only. They are never exported.
-        def visit(section, prefix):
-            for name, value in section.items():
-                path = f"{prefix}.{name}"
-                if isinstance(value, dict):
-                    visit(value, path)
-                elif path not in routing["fields"]:
-                    basis.setdefault(path, value)
-        for section in SECTION_KEYS:
-            visit(profile[section], section)
+    basis = {key: get_path(profile, key) for key, rule in routing["fields"].items() if rule["tier"] != "0C"}
     return hashlib.sha256(json.dumps(basis, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def problems(profile: dict, key: str, text, *, allow_first_person=False) -> list[str]:
+def problems(profile: dict, key: str, text) -> list[str]:
     if missing(text):
         return ["missing"]
     if not isinstance(text, str):
@@ -85,7 +75,7 @@ def problems(profile: dict, key: str, text, *, allow_first_person=False) -> list
         issues.append("placeholder")
     if CODE.search(text) or FORBIDDEN.search(text):
         issues.append("code_or_restricted_term")
-    if not allow_first_person and key.endswith(".own_words_main_complaint") and FIRST_PERSON.search(text):
+    if key.endswith(".own_words_main_complaint") and FIRST_PERSON.search(text):
         issues.append("use_third_person")
     # Narrow high-confidence contradictions only. This is not clinical adjudication.
     if get_path(profile, "1_basic_info.married") is False and re.search(
@@ -101,16 +91,101 @@ def problems(profile: dict, key: str, text, *, allow_first_person=False) -> list
     return issues
 
 
-def prepare(profile: dict, routing: dict, patch: dict | None, *, allow_first_person=False) -> tuple[dict, dict]:
+def _facts(profile, translator):
+    # Only known structured facts can be sent. No name, case ID, existing
+    # narratives, source metadata, unknown extensions or bottleneck hints.
+    facts = {}
+    for key, rule in translator.fields.items():
+        value = get_path(profile, key)
+        if rule["tier"] == "2":
+            values = value if isinstance(value, list) else [value]
+            if not all(isinstance(v, str) and translator.store.lookup(key, v) for v in values):
+                continue
+        elif key == "1_basic_info.sex":
+            if value not in ("male", "female"):
+                continue
+        elif rule["tier"] == "0C" or not isinstance(value, (int, float, bool)):
+            continue
+        facts[key] = value
+    return facts
+
+
+INSTRUCTIONS = """Complete only the requested fields of ONE fictional Singapore stroke survivor.
+Use consistent third-person everyday English. Use one or two short sentences per field on one line.
+Respect the recorded living arrangements, help with each task, physical and communication abilities,
+memory, fatigue and awareness. Describe daily experiences, without medical labels, scores, schema
+codes, names, new diagnoses, specific medicines, unlisted relatives, services or a care team.
+Describe prior work and interests separately from present abilities. For the main complaint use
+the person's own perspective in third person. A goal is a wish, not an attained skill or a
+prescribed solution. Strategies are ordinary routines already used. Do not predict treatment
+success or refer to classes, homework, lesson events, test questions or role-play instructions.
+Do not repeat the structured data as a list. Supply concrete nonempty prose, no placeholders."""
+
+
+def _generate(profile, keys, translator, report, notify):
+    reviewer = translator.reviewer
+    if translator.llm_mode != "auto" or reviewer is None:
+        raise TranslationError("Persona LLM completion needs --llm-mode auto")
+    leaves = {k.rsplit(".", 1)[1]: k for k in keys}
+    schema = {"type": "object", "properties": {k: {"type": "string"} for k in leaves},
+              "required": list(leaves), "additionalProperties": False}
+    request = {"facts": _facts(profile, translator), "fields_to_write": list(leaves)}
+    client = reviewer.client
+    attempts = reviewer.max_repair_rounds + 1
+    for attempt in range(1, attempts + 1):
+        notify(f"request {attempt}/{attempts} | {reviewer.drafter_model} | {len(keys)} fields")
+        start = len(client.usage_records)
+        try:
+            payload = client.structured(
+                model=reviewer.drafter_model, schema_name="persona_fill", schema=schema, temperature=0.7,
+                reasoning_effort=reviewer.drafter_reasoning_effort,
+                messages=[{"role": "system", "content": INSTRUCTIONS},
+                          {"role": "user", "content": json.dumps(request, ensure_ascii=False)}])
+        except LLMError as exc:
+            # Keep machine-readable status codes, never log the response body.
+            if exc.fatal:
+                report["rejected_attempts"].append([f"http_{exc.status_code}"])
+                raise
+            if len(client.usage_records) == start:
+                report["issues"].append("persona_client_unavailable")
+                return
+            if exc.status_code is not None:
+                errors = [f"http_{exc.status_code}"]
+            elif "timeout" in str(exc).lower():
+                errors = ["timeout"]
+            else:
+                errors = ["model_request_failed"]
+        else:
+            if not isinstance(payload, dict) or set(payload) != set(leaves):
+                errors = ["return_exact_requested_keys"]
+            else:
+                errors = [f"{leaf}:{err}" for leaf, key in leaves.items()
+                          for err in problems(profile, key, payload[leaf])]
+                if not errors:
+                    for leaf, key in leaves.items():
+                        set_path(profile, key, payload[leaf].strip())
+                    report["generated"] = list(keys)
+                    return
+        finally:
+            calls = client.usage_records[start:]
+            translator.usage_records.extend(calls)
+            translator.api_calls += len(calls)
+            report["persona_calls"] += len(calls)
+        report["rejected_attempts"].append(errors)
+        notify("request rejected | " + ", ".join(errors))
+        request["fix"] = errors
+    report["issues"].append("persona_attempts_exhausted")
+
+
+def prepare(profile: dict, translator: ProfileTranslator, patch: dict | None) -> tuple[dict, dict]:
     """Apply supplied text first. Never let generated output replace a populated slot."""
     result = copy.deepcopy(profile)
-    paths = slot_paths(routing)
-    digest = basis_hash(profile, routing)
-    report = {"id": profile["id"], "basis_sha256": digest, "missing_before": [], "from_patch": [],
-              "issues": []}
-    if (patch and patch.get("basis_sha256", digest) != digest
-            and patch["basis_sha256"] != basis_hash(profile, routing, extended=True)):
-        raise ValueError(f"{profile['id']}: patch belongs to a different structured profile")
+    paths = slot_paths(translator.routing)
+    digest = basis_hash(profile, translator.routing)
+    report = {"id": profile["id"], "basis_sha256": digest, "missing_before": [], "from_patch": [], "from_local": [],
+              "generated": [], "persona_calls": 0, "agenda_calls": 0, "rejected_attempts": [], "issues": []}
+    if patch and patch.get("basis_sha256", digest) != digest:
+        raise TranslationError(f"{profile['id']}: patch belongs to a different structured profile")
     for key in paths:
         previous = get_path(result, key)
         if missing(previous):
@@ -118,21 +193,40 @@ def prepare(profile: dict, routing: dict, patch: dict | None, *, allow_first_per
         supplied = patch["patch"].get(key) if patch else None
         if not missing(supplied):
             if missing(previous):
-                put_path(result, key, supplied)
+                set_path(result, key, supplied)
                 report["from_patch"].append(key)
             elif previous != supplied:
                 report["issues"].append(f"{key}:would_overwrite")
         val = get_path(result, key)
         if not missing(val):
-            reasons = problems(result, key, val, allow_first_person=allow_first_person)
-            report["issues"].extend(f"{key}:{reason}" for reason in reasons)
-    report["missing_after"] = [k for k in paths if missing(get_path(result, k))]
-    report["issues"].extend(f"{k}:missing" for k in report["missing_after"])
+            report["issues"].extend(f"{key}:{reason}" for reason in problems(result, key, val))
     return result, report
 
 
-def verify_rendered(profile, translated, section3, routing) -> list[str]:
+def complete(profile: dict, translator: ProfileTranslator, report: dict, *, allow_llm: bool, allow_local: bool = False,
+             notify=lambda message: None):
+    paths = slot_paths(translator.routing)
+    blanks = [k for k in paths if missing(get_path(profile, k))]
+    if blanks and allow_local:
+        from .local_persona import fill_candidates
+        candidates = fill_candidates(profile, blanks)
+        for key in blanks:
+            value = candidates.get(key)
+            if not missing(value):
+                errors = problems(profile, key, value)
+                report["issues"].extend(f"{key}:{reason}" for reason in errors)
+                if not errors:
+                    set_path(profile, key, value)
+                    report["from_local"].append(key)
+    elif blanks and allow_llm:
+        _generate(profile, blanks, translator, report, notify)
+    report["missing_after"] = [k for k in paths if missing(get_path(profile, k))]
+    report["issues"].extend(f"{k}:missing" for k in report["missing_after"])
+
+
+def verify_rendered(profile, translated, section3, routing, audit) -> list[str]:
     """Check the actual Section 3 text and audience before publishing any case."""
+    from . import renderer
     issues = []
     sections = {s["id"]: s for s in section3["sections"]}
     if list(sections) != renderer.SECTION_ORDER or len(section3["sections"]) != len(renderer.SECTION_ORDER):
@@ -151,10 +245,13 @@ def verify_rendered(profile, translated, section3, routing) -> list[str]:
         rule = routing["fields"][key]
         lines = [(sid, item["text"]) for sid, s in sections.items()
                  for item in s["items"] if item["label"] == rule["label"]]
-        if lines != [(rule["narrative_section"], renderer.sentence(value))]:
+        if lines != [(rule["render"], renderer.sentence(value))]:
             issues.append(f"{key}:not_rendered_once")
-        if rule["narrative_section"] in renderer.PRIVATE and any(
+        if rule["render"] in renderer.PRIVATE and any(
                 item["text"] == renderer.sentence(value) for sid in renderer.SHARED
                 for item in sections.get(sid, {}).get("items", [])):
             issues.append(f"{key}:private_text_shared")
+    for row in audit["fields"]:
+        if row["tier"] == "2" and (row["flags"] or row["render"] == "omitted_empty"):
+            issues.append(f"{row['path']}:unresolved_term")
     return issues

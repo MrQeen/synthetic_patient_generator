@@ -1,1 +1,1 @@
-"""Offline translation and prompt rendering."""
+"""profile_translator core package (v0.1.0)."""

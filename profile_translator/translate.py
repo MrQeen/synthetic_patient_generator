@@ -1,180 +1,589 @@
-"""Translate saved seven-section synthetic profiles into English research role prompts."""
+"""Translate synthetic PSCI profiles and optionally render paired role prompts.
+
+Check nine narrative slots and derive up to five patient-only priorities before publishing.
+Use --persona-mode local to fill blanks offline, or draft for incomplete previews.
+
+Examples (run from the LLM Study workspace root):
+  python -B profile_translator/translate.py --input path/to/raw --persona-mode local --emit-instances --output Output/local
+  python -B profile_translator/translate.py --persona-mode draft --llm-mode off --output Output/draft
+  python -B profile_translator/translate.py --input path/to/raw --patches reviewed.json --llm-mode off --output Output/replay
+  python -B profile_translator/translate.py --input path/to/one.json --persona-mode llm --llm-mode auto --output Output/filled
+  python -B profile_translator/translate.py --check-coverage
+"""
 from __future__ import annotations
 
 import argparse
+from copy import copy, deepcopy
+from contextlib import nullcontext
 import json
+import os
 import sys
+from time import monotonic
 from pathlib import Path
 
-from core import persona, renderer
-from core.linter import lint_phrase
-from core.translator import ProfileTranslator, SECTION_KEYS, get_path, load_json
+MODULE_DIR = Path(__file__).resolve().parent
+WORKSPACE = MODULE_DIR.parent
+if str(MODULE_DIR) not in sys.path:
+    sys.path.insert(0, str(MODULE_DIR))
 
-SPEC = Path(__file__).resolve().parent / "spec"
+from core import agenda, bundle, persona, renderer  # noqa: E402
+from core.linter import lint_phrase  # noqa: E402
+from core.llm_reviewer import (DEFAULT_OPENAI_CONFIG, EvidenceBank, LLMError, OpenRouterClient, SelfReviewer,  # noqa: E402
+                               find_api_key, format_cost_line, has_configured_var, is_openrouter_url)
+from core.progress import Progress, exclusive_run, heartbeat  # noqa: E402
+from core.translator import (SECTION_KEYS, DictionaryStore, ProfileTranslator, TranslationError,  # noqa: E402
+                             atomic_write_bytes, billing_totals, dump_json_bytes, get_path,
+                             load_generator_vocabulary, load_json, sha256_bytes)
 
 
-def collect_profiles(inputs, *, strict=False):
-    profiles = []
+def ws_path(p: str | Path) -> Path:
+    p = Path(p)
+    return p if p.is_absolute() else (WORKSPACE / p)
+
+
+def load_config(path: Path | None = None) -> dict:
+    return load_json(path or MODULE_DIR / "config.json")
+
+
+def load_scenario(name_or_path: str, config: dict) -> dict:
+    p = Path(name_or_path)
+    if not p.suffix:
+        p = ws_path(config["paths"]["scenarios_dir"]) / f"{name_or_path}.json"
+    elif not p.is_absolute():
+        p = ws_path(p) if not p.exists() else p
+    scn = load_json(p)
+    for key in ("id", "category", "mode", "max_rounds", "therapist_identity", "shared", "patient", "therapist"):
+        if key not in scn:
+            raise ValueError(f"scenario {p.name} is missing '{key}'")
+    if scn["mode"] not in ("continuation", "new_activity") or not renderer.SAFE_ID_RE.fullmatch(scn["category"]):
+        raise ValueError(f"scenario {p.name} has an invalid mode or category")
+    return scn
+
+
+def collect_profiles(inputs: list[str], *, strict: bool = False) -> list[tuple[str, dict, str]]:
+    """Single files are read as given (a batch file with a 'profiles' list is accepted when passed explicitly).
+    Directories are read non-recursively, so output/profile/batches/ is skipped unless passed explicitly."""
+    items = []
     for raw in inputs:
-        path = Path(raw)
-        files = sorted(path.glob("*.json")) if path.is_dir() else [path]
-        for file in files:
-            doc = load_json(file)
-            if isinstance(doc, dict) and all(key in doc for key in SECTION_KEYS):
-                batch = [doc]
-            elif isinstance(doc, list):
-                batch = doc
-            elif isinstance(doc, dict) and isinstance(doc.get("profiles"), list):
-                batch = doc["profiles"]
-            elif path.is_dir() and not strict:
-                continue
-            else:
-                raise ValueError(f"{file.name} must contain a case or batch with a profiles list.")
-            for index, case in enumerate(batch, 1):
-                if not isinstance(case, dict) or not all(isinstance(case.get(key), dict) for key in SECTION_KEYS):
-                    raise ValueError(f"{file.name}, item {index}: expected seven JSON object sections.")
-                profiles.append(case)
+        p = ws_path(raw) if not Path(raw).exists() else Path(raw)
+        files = sorted(x for x in p.glob("*.json") if x.is_file()) if p.is_dir() else [p]
+        for f in files:
+            data = f.read_bytes()
+            obj = json.loads(data.decode("utf-8"))
+            digest = sha256_bytes(data)
+            if isinstance(obj, dict) and all(isinstance(obj.get(k), dict) for k in SECTION_KEYS):
+                items.append((f.name, obj, digest))
+            elif not p.is_dir():
+                profiles = obj.get("profiles") if isinstance(obj, dict) else obj if isinstance(obj, list) else None
+                if not isinstance(profiles, list):
+                    raise ValueError(f"{f.name}: not a profile or a batch with a 'profiles' list")
+                for i, prof in enumerate(profiles):
+                    if isinstance(prof, dict) and all(isinstance(prof.get(k), dict) for k in SECTION_KEYS):
+                        items.append((f"{f.name}#{i}", prof, digest))
+                    elif strict:
+                        raise TranslationError(f"{f.name}#{i}: invalid profile, expected all seven blocks")
+            elif strict:
+                raise TranslationError(f"{f.name}: expected one raw profile per file, or pass the batch file directly")
+    return items
+
+
+def resolve_llm_config(config: dict, provider: str | None = None) -> tuple[str, dict, str | None]:
+    """Select OpenAI or OpenRouter credentials and settings.
+
+    Discovery priority (when provider is auto/None):
+    1. Explicit custom `openrouter.api_key_env` (used by unit test fixtures).
+    2. `OPENAI_API_KEY` across environment variables and configured `.env` files
+       (unless `openai.base_url` was explicitly pointed at OpenRouter).
+    3. `OPENROUTER_API_KEY` across environment variables and configured `.env` files.
+    4. Default to OpenAI (`key=None`) when neither credential is set.
+    """
+    paths = config["paths"]
+    env_paths = [ws_path(p) for p in paths.get("env_files", [])]
+    orc = dict(config["openrouter"])
+    oac = {**DEFAULT_OPENAI_CONFIG, **(config.get("openai") or {})}
+    if has_configured_var(env_paths, "OPENAI_MODEL"):
+        model_override = find_api_key(env_paths, "OPENAI_MODEL")
+        if model_override:
+            oac["drafter_model"] = model_override
+            oac["verifier_model"] = model_override
+
+    chosen = (provider or os.environ.get("PROFILE_TRANSLATOR_PROVIDER") or config.get("provider") or "auto").strip().lower()
+    if chosen not in ("auto", "openai", "openrouter"):
+        raise ValueError(f"Unsupported LLM provider {chosen!r}; expected 'auto', 'openai' or 'openrouter'")
+
+    oa_env = oac.get("api_key_env", "OPENAI_API_KEY")
+    or_env = orc.get("api_key_env", "OPENROUTER_API_KEY")
+
+    if chosen == "openai":
+        return "openai", oac, find_api_key(env_paths, oa_env)
+    if chosen == "openrouter":
+        return "openrouter", orc, find_api_key(env_paths, or_env)
+
+    if or_env != "OPENROUTER_API_KEY":
+        return "openrouter", orc, find_api_key(env_paths, or_env)
+    if is_openrouter_url(oac.get("base_url", "")):
+        return "openrouter", orc, find_api_key(env_paths, or_env)
+
+    oa_key = find_api_key(env_paths, oa_env)
+    or_key = find_api_key(env_paths, or_env)
+    if oa_key and (not or_key or oa_key != or_key or has_configured_var(env_paths, oa_env)):
+        return "openai", oac, oa_key
+    if or_key:
+        return "openrouter", orc, or_key
+    return "openai", oac, None
+
+
+def build_translator(config: dict, llm_mode: str, *, transport=None, dictionary_path: Path | None = None,
+                     allow_unresolved: bool = False, provider: str | None = None) -> ProfileTranslator:
+    paths, orc = config["paths"], config["openrouter"]
+    routing = load_json(ws_path(paths["field_routing"]))
+    store = DictionaryStore(dictionary_path or ws_path(paths["dictionary"]))
+    reviewer = None
+    active_provider = "offline"
+    drafter_model = orc["drafter_model"]
+    verifier_model = orc["verifier_model"]
+    if llm_mode == "auto":
+        active_provider, llm_cfg, key = resolve_llm_config(config, provider=provider)
+        drafter_model = llm_cfg["drafter_model"]
+        verifier_model = llm_cfg["verifier_model"]
+        client = OpenRouterClient(key, base_url=llm_cfg["base_url"], transport=transport,
+                                  timeout=llm_cfg["timeout_seconds"], provider=active_provider)
+        eb_path = ws_path(paths["evidence_bank"]) if paths.get("evidence_bank") else None
+        is_or = active_provider == "openrouter"
+        reviewer = SelfReviewer(client, EvidenceBank(eb_path),
+                                drafter_model=drafter_model, verifier_model=verifier_model,
+                                max_repair_rounds=int(llm_cfg["max_repair_rounds"]),
+                                drafter_temperature=float(llm_cfg["drafter_temperature"]),
+                                drafter_reasoning_effort=llm_cfg.get("drafter_reasoning_effort") if is_or else None,
+                                verifier_reasoning_effort=llm_cfg.get("verifier_reasoning_effort") if is_or else None)
+    return ProfileTranslator(routing, store, llm_mode=llm_mode, reviewer=reviewer,
+                             drafter_model=drafter_model, verifier_model=verifier_model,
+                             allow_unresolved=allow_unresolved, provider=active_provider)
+
+
+def run(inputs: list[str], output: Path, scenario: dict, translator: ProfileTranslator, *,
+        id_template: str = "{case}", manifest_version: str = "role-prompts/1", quiet: bool = False,
+        emit_instances: bool = False, persona_mode: str = "check", patches_path: Path | None = None,
+        include_unpatched: bool = False, resume: bool = False, include_agenda: bool = True,
+        agendas_path: Path | None = None, agenda_mode: str = "local",
+        bundle_out: Path | None = None, single_json_only: bool = False) -> dict:
+    """Validate the whole batch before publishing. Incomplete previews require draft mode."""
+    if agenda_mode not in ("local", "llm"):
+        raise TranslationError("Invalid agenda mode")
+    if agenda_mode == "llm":
+        if not include_agenda or agendas_path or persona_mode == "draft":
+            raise TranslationError("--agenda-mode llm requires a formal export without --no-agenda or --agendas")
+        if translator.llm_mode != "auto" or not translator.reviewer:
+            raise TranslationError("--agenda-mode llm requires --llm-mode auto")
+    online = persona_mode == "llm" or agenda_mode == "llm"
+    if resume and not online:
+        raise TranslationError("--resume requires --persona-mode llm or --agenda-mode llm")
+    if persona_mode == "local" and not online and translator.llm_mode != "off":
+        raise TranslationError("--persona-mode local requires --llm-mode off")
+    if agendas_path and not include_agenda:
+        raise TranslationError("Cannot combine --agendas and --no-agenda")
+    with exclusive_run(output) if online else nullcontext():
+        summary = _run(inputs, output, scenario, translator, id_template, manifest_version, quiet,
+                       emit_instances, persona_mode, patches_path, include_unpatched, resume, include_agenda,
+                       agendas_path, agenda_mode, bundle_out, single_json_only)
+    if single_json_only and summary.get("bundle_file"):
+        (output / ".run.lock").unlink(missing_ok=True)
+        try:
+            if output.is_dir() and not any(output.iterdir()):
+                output.rmdir()
+        except OSError:
+            pass
+    return summary
+
+
+def _run(inputs, output, scenario, translator, id_template, manifest_version, quiet,
+         emit_instances, persona_mode, patches_path, include_unpatched, resume, include_agenda,
+         agendas_path, agenda_mode, bundle_out, single_json_only):
+    if persona_mode not in persona.MODES:
+        raise TranslationError("Invalid persona mode")
+    if persona_mode == "llm" and (translator.llm_mode != "auto" or not translator.reviewer):
+        raise TranslationError("--persona-mode llm requires --llm-mode auto")
+    if emit_instances and agenda.HEADING in json.dumps(scenario):
+        raise TranslationError("Remove [Patient Agenda] from the scenario. It belongs to the patient profile.")
+    profiles = collect_profiles(inputs, strict=persona_mode != "draft")
     if not profiles:
-        raise ValueError("No synthetic profiles found in the selected inputs.")
-    return profiles
+        raise TranslationError("no profile JSON found in the input")
+    paths = persona.slot_paths(translator.routing)
+    patch_out = output / "persona_patches.json"
+    partial_out = output / "partial_persona_patches.json"
+    agenda_out = output / "patient_agendas.json"
+    for target in ([patch_out] if resume else [patch_out, partial_out]):
+        if target.exists():
+            raise TranslationError(f"Existing {target.name}. Use --patches and a fresh --output to preserve it.")
+    if agenda_out.exists():
+        raise TranslationError("Existing patient_agendas.json. Use --agendas and a fresh --output to preserve it.")
+    if not resume and (output / "checkpoint.json").exists():
+        raise TranslationError("Found an existing checkpoint. Use --resume or a fresh output directory.")
+    patches = persona.read_patches(patches_path, paths)
+    seen, seen_ids, cases = set(), set(), []
+    for ordinal, (_, prof, _) in enumerate(profiles, 1):
+        if any(isinstance(get_path(prof, key), str) for key, rule in translator.fields.items()
+               if rule["tier"] == "1"):
+            raise TranslationError("Expected raw Stage 1 profiles with numeric scores, not previously translated JSON")
+        if not isinstance(prof.get("id"), str) or not prof["id"].strip():
+            if persona_mode != "draft" or patches:
+                raise TranslationError("A stable id is required for persona completion")
+            prof = {**prof, "id": f"case_{ordinal:04d}"}
+        case = renderer.instance_id_for(prof["id"], "{case}")
+        iid = renderer.instance_id_for(prof["id"], id_template, scenario["id"])
+        if case in seen or iid.casefold() in seen_ids:
+            raise TranslationError(f"Duplicate case or instance id: {iid}")
+        seen.add(case)
+        seen_ids.add(iid.casefold())
+        cases.append((prof, case, iid))
+    if patches_path and not any(p["id"] in patches for p, _, _ in cases):
+        raise TranslationError("No patch id matches the selected cases")
+    if (persona_mode == "llm" or agenda_mode == "llm") and patches_path and not include_unpatched:
+        uncovered = [p for p, _, _ in cases if p["id"] not in patches
+                     and (agenda_mode == "llm" or any(persona.missing(get_path(p, k)) for k in paths))]
+        if uncovered:
+            raise TranslationError(f"{len(uncovered)} input cases have no matching patch id. Narrow --input "
+                                   "or use --include-unpatched to request completion for them too.")
+    tdir, idir, sdir = output / "translated_profiles", output / "instances", output / "section3"
+    exports, staged, entries, agendas, bundle_cases = [], [], [], [], []
+    start_call = len(translator.usage_records)
+    raw_by_id = {raw["id"]: deepcopy(raw) for raw, _, _ in cases}
+    # Check the whole input before any model call, including conflicts late in a batch.
+    prepared = [(*persona.prepare(raw, translator, patches.get(raw["id"])), case, iid)
+                for raw, case, iid in cases]
+    supplied_agendas = agenda.read_bundle(agendas_path) if agendas_path else {}
+    if agendas_path:
+        for prof, _, _, _ in prepared:
+            if prof["id"] not in supplied_agendas:
+                raise TranslationError(f"{prof['id']}: missing from --agendas")
+            if any(persona.missing(get_path(prof, key)) for key in paths):
+                raise TranslationError("Replay --agendas with complete profiles or their original --patches")
+            if agenda.basis_hash(prof) != supplied_agendas[prof["id"]]["basis_sha256"]:
+                raise TranslationError(f"{prof['id']}: agenda belongs to a different profile or narrative")
+    reports = [r for _, r, _, _ in prepared]
+    invalid_input = any(r["issues"] for r in reports)
+    if agenda_mode == "llm" and persona_mode == "check":
+        invalid_input |= any(persona.missing(get_path(p, key)) for p, _, _, _ in prepared for key in paths)
+    progress = None
+    if persona_mode == "llm" or agenda_mode == "llm":
+        options = {"scenario": scenario, "manifest_version": manifest_version, "emit_instances": emit_instances}
+        if agenda_mode == "llm":
+            options.update(agenda_mode=agenda_mode, persona_mode=persona_mode, agenda_prompt=agenda.INSTRUCTIONS)
+        if not include_agenda or supplied_agendas:
+            options.update(include_agenda=include_agenda, agendas=supplied_agendas)
+        progress = Progress(output, prepared, translator, paths, resume=resume, options=options)
+        progress.save("running")
+        if not quiet:
+            print(f"Checkpoint: {progress.file} | {len(progress.completed)}/{len(cases)} already completed",
+                  file=sys.stderr, flush=True)
 
+    # Rebuild completed cases locally only. An edited dictionary must never
+    # trigger a new charge for a previously completed case.
+    local = copy(translator)
+    local.llm_mode, local.reviewer = "off", None
+    stopped = None
+    interrupted = False
+    for index, (prof, report, case, iid) in enumerate(prepared, 1):
+        pid = report["id"]
+        if stopped:
+            report["missing_after"] = [k for k in paths if persona.missing(get_path(prof, k))]
+            report["issues"].append("not_processed_after_stop")
+            continue
+        started = monotonic()
 
-def write_json(path, value):
-    renderer.write_text_lf(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n")
+        def notify(message):
+            if not quiet:
+                print(f"[{index}/{len(cases)}] {pid} | {message}", file=sys.stderr, flush=True)
 
-
-def check_dictionary(dictionary, routing):
-    reference = load_json(SPEC / "clinical_sp_dictionary.json")
-    required = {field for field, rule in routing["fields"].items() if rule["form"] in {"dictionary", "dictionary_list"}}
-    issues = []
-    entries = dictionary.get("entries", {})
-    for field in sorted(required):
-        for value in reference["entries"].get(field, {}):
-            if value not in entries.get(field, {}):
-                issues.append(f"Missing {field} = {value}.")
-        if not entries.get(field):
-            issues.append(f"No phrases for {field}.")
-    for field, values in entries.items():
-        for value, entry in values.items():
-            phrase = entry.get("phrase") if isinstance(entry, dict) else None
-            if not isinstance(phrase, str):
-                issues.append(f"{field} = {value}: expected a phrase string.")
+        cached = progress is not None and pid in progress.completed
+        priorities = []
+        notify("restoring saved case" if cached else "checking fields")
+        if progress:
+            progress.save("running", prof, report)
+        try:
+            with heartbeat(notify) if translator.reviewer and not quiet else nullcontext():
+                persona.complete(prof, translator, report,
+                                 allow_llm=persona_mode == "llm" and not invalid_input and not cached,
+                                 allow_local=persona_mode == "local" and not invalid_input,
+                                 notify=notify)
+                if "persona_client_unavailable" in report["issues"]:
+                    prov_lbl = translator.reviewer.client.provider_label if translator.reviewer else "LLM"
+                    stopped = f"No {prov_lbl} credentials available to the translator (set OPENAI_API_KEY or OPENROUTER_API_KEY)"
+                if persona_mode == "draft" or not (invalid_input or report["issues"]):
+                    if report["generated"] and not report.get("restored"):
+                        # Preserve a paid response even if translation subsequently stops.
+                        progress.save("translating", prof, report)
+                    engine = local if cached or persona_mode == "local" else translator
+                    translated, audit = engine.translate(prof, diagnostics=True)
+                    sec3 = renderer.build_section3_json(translated, translator.routing)
+                    report["issues"].extend(persona.verify_rendered(prof, translated, sec3, translator.routing, audit))
+                    if include_agenda and (persona_mode != "draft" or emit_instances) and not report["issues"]:
+                        supplied = supplied_agendas.get(pid)
+                        if agenda_mode == "llm":
+                            basis = agenda.basis_hash(prof)
+                            if pid in progress.agendas:
+                                record = progress.agendas[pid]
+                                if record["basis_sha256"] != basis:
+                                    raise agenda.AgendaError("Cached agenda belongs to a different profile")
+                                priorities = record["items"]
+                            elif cached:
+                                raise agenda.AgendaError("Completed case missing its cached agenda")
+                            else:
+                                priorities = agenda.generate(prof, translator, report, notify)
+                                progress.agendas[pid] = {"basis_sha256": basis, "items": priorities}
+                                progress.save("rendering", prof, report)
+                        else:
+                            priorities = supplied["items"] if supplied else agenda.compose(prof)
+                        report["agenda_source"] = "file" if supplied else agenda_mode
+                        report["agenda_items"] = len(priorities)
+                        report["agenda_sha256"] = renderer.sha256_text(agenda.render(priorities))
+                    if emit_instances:
+                        patient = renderer.render_patient(translated, scenario, translator.routing, agenda_items=priorities)
+                        therapist = renderer.render_therapist(translated, scenario, translator.routing)
+                        if (patient.count(agenda.HEADING) != int(bool(priorities)) or agenda.HEADING in therapist
+                                or any(text in therapist for text in priorities)):
+                            raise agenda.AgendaError("Duplicate or shared Patient Agenda. Check the profile and scenario.")
+        except LLMError as exc:
+            prov_lbl = translator.reviewer.client.provider_label if translator.reviewer else "OpenRouter"
+            stopped = str(exc) if exc.fatal else f"{prov_lbl} request failed"
+            report["issues"].append(f"http_{exc.status_code}" if exc.status_code else "model_unavailable")
+        except KeyboardInterrupt:
+            stopped, interrupted = "interrupted by user", True
+            report["issues"].append("interrupted")
+        except TranslationError as exc:
+            if persona_mode == "draft":
+                raise
+            field = str(exc).split(" = ", 1)[0]
+            if isinstance(exc, agenda.AgendaError):
+                report["issues"].append("invalid_patient_agenda")
+            elif persona_mode == "local" and "missing_after" not in report:
+                report["missing_after"] = [k for k in paths if persona.missing(get_path(prof, k))]
+                report["issues"].append("local_persona_failed")
+                notify(str(exc))
             else:
-                issues.extend(f"{field} = {value}: {problem}" for problem in lint_phrase(phrase, field, value))
-    return issues
+                report["issues"].append(f"{field}:unresolved_term" if field in translator.fields else "translation_failed")
 
-
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--input", action="append", help="Saved case, batch or directory of JSON profiles. Repeatable.")
-    ap.add_argument("--output", type=Path, default=Path("work/translation"))
-    ap.add_argument("--dictionary", type=Path, default=SPEC / "clinical_sp_dictionary.json")
-    ap.add_argument("--scenario", default="check_in_general", help="Bundled scenario name or a scenario JSON path.")
-    ap.add_argument("--emit-instances", action="store_true", help="Also write complete patient and therapist prompts.")
-    ap.add_argument("--persona-mode", choices=persona.MODES, default="check",
-                    help="Check all nine narratives before export (default), or preview incomplete drafts.")
-    ap.add_argument("--patches", type=Path, help="Apply per-case narrative patches to missing fields only.")
-    ap.add_argument("--allow-first-person", action="store_true",
-                    help="Accept first-person complaints such as the bundled fictional examples.")
-    ap.add_argument("--instance-id-template", default="{case}", help='Use "{case}_{scenario}" to keep scenarios apart.')
-    ap.add_argument("--allow-unresolved", action="store_true", help="Render unknown categorical values literally.")
-    ap.add_argument("--check-coverage", action="store_true", help="Check coverage of the bundled vocabulary and phrase style.")
-    args = ap.parse_args(argv)
-    try:
-        routing = load_json(SPEC / "field_routing.json")
-        dictionary = load_json(args.dictionary)
-        if args.check_coverage:
-            problems = check_dictionary(dictionary, routing)
-            print(json.dumps({"issues": problems}, indent=2))
-            return int(bool(problems))
-        if not args.input:
-            ap.error("--input is required when translating")
-        translator = ProfileTranslator(routing, dictionary, allow_unresolved=args.allow_unresolved)
-        scenario = None
-        if args.emit_instances:
-            scenario_path = Path(args.scenario)
-            if not scenario_path.suffix:
-                if not renderer.SAFE_ID_RE.fullmatch(args.scenario):
-                    raise ValueError("Invalid scenario name. Alternatively, pass an explicit JSON file.")
-                scenario_path = SPEC / "scenarios" / (args.scenario + ".json")
-            scenario = load_json(scenario_path)
-        strict = args.persona_mode == "check"
-        slots = persona.slot_paths(routing)
-        patches = persona.read_patches(args.patches, slots)
-        prepared, reports, exported = [], [], []
-        out = args.output
-        patch_path = out / "persona_patches.json"
-        if args.patches and args.patches.resolve() == patch_path.resolve():
-            raise ValueError("Choose a separate output directory to preserve the supplied patches.")
-        case_ids = set()
-        instance_ids = set()
-        for i, case in enumerate(collect_profiles(args.input, strict=strict), 1):
-            if not case.get("id"):
-                if strict or args.patches:
-                    raise ValueError("A stable case ID is required for checks and patch matching.")
-                case = {**case, "id": f"case_{i:04d}"}
-            if not isinstance(case["id"], str) or not case["id"].strip() or "/" in case["id"] or chr(92) in case["id"]:
-                raise ValueError("Case identifiers must be text without path separators.")
-            if any(isinstance(get_path(case, field), str) for field, rule in routing["fields"].items()
-                   if rule["form"] in ("moca_screening", "mrs_current", "nihss_at_onset")):
-                raise ValueError("Use the original profile with numeric scores, not a translated profile.")
-            label = renderer.instance_id_for(case["id"])
-            iid = renderer.instance_id_for(case["id"], args.instance_id_template, scenario["id"]) if scenario else label
-            if label.casefold() in case_ids or iid.casefold() in instance_ids:
-                raise ValueError(f"Duplicate case or prompt identifier: {label} / {iid}")
-            case_ids.add(label.casefold())
-            instance_ids.add(iid.casefold())
-            case, report = persona.prepare(case, routing, patches.get(case["id"]),
-                                           allow_first_person=args.allow_first_person)
-            reports.append(report)
-            if strict and report["issues"]:
-                continue
-            translated = translator.translate(case)
-            report["issues"].extend(f"{field}:unresolved_term" for field in sorted(translator.unresolved))
-            sections = renderer.build_section3_json(translated, routing)
-            report["issues"].extend(persona.verify_rendered(case, translated, sections, routing))
-            prepared.append((label, iid, translated, sections))
+        if stopped:
+            report["missing_after"] = [k for k in paths if persona.missing(get_path(prof, k))]
+            notify(f"STOP | {stopped}")
+            if progress:
+                progress.save("interrupted" if interrupted else "stopped", prof, report, error=stopped)
+            continue
+        if persona_mode != "draft" and (invalid_input or report["issues"]):
             if not report["issues"]:
-                exported.append({"id": case["id"], "basis_sha256": report["basis_sha256"],
-                                 "patch": {k: get_path(case, k) for k in slots}})
-        if args.patches and not any(r["id"] in patches for r in reports):
-            raise ValueError("No patch ID matches the selected profiles.")
-        ready = all(not r["issues"] for r in reports)
-        quality = {
-            "mode": args.persona_mode, "ready": ready, "profiles": len(reports),
-            "missing_before": sum(len(r["missing_before"]) for r in reports),
-            "missing_after": sum(len(r["missing_after"]) for r in reports),
-            "filled_from_patch": sum(len(r["from_patch"]) for r in reports),
-            "failed_profiles": sum(bool(r["issues"]) for r in reports), "cases": reports,
-        }
-        bundle = {"profiles": exported}
-        if strict and ready and patch_path.exists() and load_json(patch_path) != bundle:
-            raise ValueError("Existing patches differ. Choose a fresh output directory.")
-        write_json(out / "completeness_report.json", quality)
+                report["issues"].append("blocked_by_other_input")
+            notify("not saved | " + ", ".join(report["issues"]))
+            if progress:
+                progress.save("running", prof, report, error=report["issues"][0])
+            continue
+        staged.append((tdir / f"{case}.translated.json", dump_json_bytes(translated)))
+        staged.append((sdir / f"{case}.section3.json", dump_json_bytes(sec3)))
+        if "agenda_source" in report:
+            agendas.append({"id": pid, "basis_sha256": agenda.basis_hash(prof), "items": priorities})
+        if emit_instances:
+            staged.extend([(idir / iid / "patient.txt", patient.encode("utf-8")),
+                           (idir / iid / "therapist.txt", therapist.encode("utf-8"))])
+            entries.append(renderer.manifest_entry(iid, scenario, patient, therapist, profile_id=pid))
+        patch_record = {"id": pid, "basis_sha256": report["basis_sha256"],
+                        "patch": {k: get_path(prof, k) for k in paths}}
+        if not report["issues"]:
+            exports.append(patch_record)
+        bundle_cases.append(bundle.build_case_bundle_entry(
+            raw_profile=raw_by_id[pid],
+            completed_profile=deepcopy(prof),
+            translated_profile=translated,
+            section3=sec3,
+            persona_patch=patch_record,
+            agenda_items=priorities,
+            agenda_source=report.get("agenda_source", "off"),
+            completeness_case=report,
+        ))
+        if progress:
+            progress.save("running", prof, report, passed=True)
+        notify(f"{'checkpoint saved' if progress else 'checked'} | {monotonic()-started:.1f}s")
+
+    # An incomplete case blocks the entire formal export. Keep the field-level
+    # report and the cost of rejected calls, even when no instance is released.
+    ready = all(not r["issues"] for r in reports)
+    publish = ready or (persona_mode == "draft" and not stopped)
+    usage = progress.usage() if progress else billing_totals(translator.usage_summary(start_call))
+    quality = {
+        "mode": persona_mode, "ready": ready, "profiles": len(cases),
+        "missing_before": sum(len(r["missing_before"]) for r in reports),
+        "missing_after": sum(len(r["missing_after"]) for r in reports),
+        "filled_from_patch": sum(len(r["from_patch"]) for r in reports),
+        "filled_locally": sum(len(r["from_local"]) for r in reports),
+        "filled_by_llm": sum(len(r["generated"]) for r in reports),
+        "agenda_mode": ("file" if agendas_path else agenda_mode) if include_agenda else "off",
+        "agenda_calls": sum(r["agenda_calls"] for r in reports),
+        "agenda_items": sum(len(row["items"]) for row in agendas) if publish else 0,
+        "patient_agendas": len(agendas) if publish else 0,
+        "distinct_patient_agendas": len({tuple(row["items"]) for row in agendas}) if publish else 0,
+        "persona_calls": sum(r["persona_calls"] for r in reports),
+        "failed_profiles": sum(bool(r["issues"]) and "not_processed_after_stop" not in r["issues"]
+                               for r in reports),
+        "not_processed": sum("not_processed_after_stop" in r["issues"] for r in reports),
+        "cases": reports,
+    }
+    if persona_mode == "llm":
+        quality["persona_model"] = translator.reviewer.drafter_model
+    if agenda_mode == "llm":
+        quality["agenda_model"] = translator.reviewer.drafter_model
+    if stopped:
+        quality["stopped_reason"] = stopped
+    manifest = None
+    bundle_written: Path | None = None
+    usage_doc = {"profiles": len(cases), **usage}
+    if publish:
+        bundle_doc = bundle.build_bundle(
+            bundle_cases,
+            completeness=quality,
+            usage=usage_doc,
+            provider=translator.provider,
+        )
+        bundle_bytes = dump_json_bytes(bundle_doc)
+        if single_json_only:
+            default_name = f"{bundle_cases[0]['case_key']}.bundle.json" if len(bundle_cases) == 1 else "translated_bundle.json"
+            bundle_written = Path(bundle_out) if bundle_out is not None else (output / default_name)
+            atomic_write_bytes(bundle_written, bundle_bytes)
+            if progress:
+                (output / "checkpoint.json").unlink(missing_ok=True)
+                (output / "progress.json").unlink(missing_ok=True)
+        else:
+            for path, body in staged:
+                atomic_write_bytes(path, body)
+            if emit_instances:
+                manifest = renderer.write_manifest(idir, entries, manifest_version)
+            default_bundle = output / "translated_bundle.json"
+            atomic_write_bytes(default_bundle, bundle_bytes)
+            bundle_written = default_bundle
+            if bundle_out is not None and Path(bundle_out).resolve() != default_bundle.resolve():
+                bundle_written = Path(bundle_out)
+                atomic_write_bytes(bundle_written, bundle_bytes)
+    if not (single_json_only and publish):
+        if ready and persona_mode != "draft":
+            atomic_write_bytes(patch_out, dump_json_bytes({"schema": persona.PATCH_SCHEMA, "profiles": exports}))
+            if agendas:
+                atomic_write_bytes(agenda_out, dump_json_bytes({
+                    "schema": agenda.SCHEMA, "audience": "patient_only", "guidance": agenda.GUIDANCE,
+                    "profiles": agendas}))
+        elif not ready and progress and exports:
+            # Reuse successful cases explicitly on retry without paying for them twice.
+            atomic_write_bytes(partial_out, dump_json_bytes({"schema": persona.PATCH_SCHEMA, "profiles": exports}))
+        atomic_write_bytes(output / "completeness_report.json", dump_json_bytes(quality))
+        atomic_write_bytes(output / "usage_summary.json", dump_json_bytes(usage_doc))
+        if progress and not stopped:
+            progress.save("completed" if ready else "incomplete")
+    summary = {"profiles": len(cases), "api_calls": usage["api_calls"],
+               "section3_files": (0 if single_json_only else len(cases)) if publish else 0, "cost_usd": usage["cost_usd"],
+               "patient_agendas": quality["patient_agendas"], "filled_locally": quality["filled_locally"],
+               "agenda_calls": quality["agenda_calls"], "agenda_items": quality["agenda_items"],
+               "output": str(bundle_written if single_json_only and bundle_written else output),
+               "ready": ready, "missing_after": quality["missing_after"],
+               "failed_profiles": quality["failed_profiles"], "not_processed": quality["not_processed"],
+               "usage": usage}
+    if bundle_written is not None:
+        summary["bundle_file"] = str(bundle_written)
+    if stopped:
+        summary["stopped_reason"] = stopped
+    if manifest is not None:
+        summary["manifest_instances"] = len(manifest["instances"])
+    if not quiet:
         if not ready:
-            print("Incomplete cases. See", out / "completeness_report.json", file=sys.stderr)
-            if strict:
-                return 2
-        manifest = []
-        for label, iid, translated, sections in prepared:
-            write_json(out / "translated_profiles" / (label + ".translated.json"), translated)
-            write_json(out / "section3" / (label + ".section3.json"), sections)
-            if scenario:
-                patient = renderer.render_patient(translated, scenario, routing)
-                therapist = renderer.render_therapist(translated, scenario, routing)
-                renderer.write_text_lf(out / "instances" / iid / "patient.txt", patient)
-                renderer.write_text_lf(out / "instances" / iid / "therapist.txt", therapist)
-                manifest.append(renderer.manifest_entry(iid, scenario, patient, therapist, profile_id=translated["id"]))
-        if scenario:
-            renderer.write_manifest(args.output / "instances", manifest, "role-prompts/1")
-        if strict and not patch_path.exists():
-            write_json(patch_path, bundle)
-        print(f"Wrote {len(prepared)} translated case(s) to {args.output}.")
-        return 0
-    except (OSError, KeyError, TypeError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+            print("INCOMPLETE: " + ("draft only" if publish else "formal export blocked") +
+                  f". See {output / 'completeness_report.json'}", file=sys.stderr)
+        print(json.dumps({k: v for k, v in summary.items() if k != "usage"}, ensure_ascii=False))
+        cost_label = "OpenAI" if translator.provider == "openai" else "OpenRouter"
+        print(format_cost_line(usage, provider_label=cost_label), flush=True)
+    if interrupted:
+        raise KeyboardInterrupt
+    return summary
+
+
+def check_coverage(config: dict) -> int:
+    routing = load_json(ws_path(config["paths"]["field_routing"]))
+    store = DictionaryStore(ws_path(config["paths"]["dictionary"]))
+    vocab = load_generator_vocabulary(WORKSPACE)
+    missing, bad = [], []
+    for path, values in sorted(vocab.items()):
+        if routing["fields"].get(path, {}).get("tier") != "2":
+            continue
+        for v in sorted(values):
+            if v in store.sentinels(path):
+                continue
+            e = store.lookup(path, v)
+            if e is None:
+                missing.append(f"{path}={v}")
+            elif lint_phrase(e["phrase"], path, v):
+                bad.append(f"{path}={v}: {lint_phrase(e['phrase'], path, v)}")
+    print(json.dumps({"missing": missing, "lint_failures": bad}, indent=2, ensure_ascii=False))
+    return 1 if (missing or bad) else 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", type=Path, default=None)
+    ap.add_argument("--input", action="append", help="Profile JSON file or directory (repeatable).")
+    ap.add_argument("--output", default=None, help="Output directory (default from config.json).")
+    ap.add_argument("--scenario", default=None,
+                    help="Scenario name in spec/scenarios/ or a path to a scenario JSON (used with --emit-instances).")
+    ap.add_argument("--emit-instances", action="store_true",
+                    help="Also render full patient.txt / therapist.txt + manifest.json for patient_simulator. "
+                         "Default case outputs are translated JSON and section3 JSON.")
+    ap.add_argument("--llm-mode", choices=("auto", "off"), default=None)
+    ap.add_argument("--provider", choices=("auto", "openai", "openrouter"), default="auto",
+                    help="LLM provider when --llm-mode auto: auto-detect OPENAI_API_KEY then OPENROUTER_API_KEY.")
+    ap.add_argument("--persona-mode", choices=persona.MODES, default="check",
+                    help="check (default) blocks incomplete cases. local fills blanks offline. llm sends structured synthetic facts "
+                         "to draft missing slots. draft allows incomplete previews.")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--agenda-mode", choices=("local", "llm"), default="local",
+                       help="Derive up to five priorities locally, or use llm to send the nine synthetic narrative fields to OpenAI/OpenRouter.")
+    group.add_argument("--no-agenda", action="store_true", help="Omit the private agenda for legacy exports.")
+    group.add_argument("--agendas", type=Path, help="Replay reviewed patient_agendas.json for matching complete cases.")
+    ap.add_argument("--bundle-out", type=Path, default=None,
+                    help="Write a consolidated single-JSON bundle (psci_profile_bundle/1.0) with ready-to-splice replacement blocks.")
+    ap.add_argument("--single-json", "--single-json-only", dest="single_json_only", action="store_true",
+                    help="Emit only the consolidated single-JSON bundle without creating multi-folder outputs.")
+    ap.add_argument("--patches", type=Path, help="Apply case-specific free text before checking completeness.")
+    ap.add_argument("--resume", action="store_true",
+                    help="Continue from checkpoint.json in the same --output with the same cases and options.")
+    ap.add_argument("--include-unpatched", action="store_true",
+                    help="Also request LLM completion for input IDs absent from --patches.")
+    ap.add_argument("--instance-id-template", default=None, help="Default '{case}'; '{case}_{scenario}' keeps scenarios apart.")
+    ap.add_argument("--allow-unresolved", action="store_true",
+                    help="With --llm-mode off, render unknown enum values with a neutral fallback instead of failing.")
+    ap.add_argument("--check-coverage", action="store_true",
+                    help="Check that the dictionary covers every Tier 2 value in the generator and passes Gate A.")
+    args = ap.parse_args(argv)
+    config = load_config(args.config)
+    if args.check_coverage:
+        return check_coverage(config)
+    d = config["defaults"]
+    try:
+        scenario = load_scenario(args.scenario or d["scenario"], config)
+        configured_mode = "auto" if d["llm_mode"] == "on" else d["llm_mode"]
+        mode = args.llm_mode or ("auto" if args.agenda_mode == "llm" else
+                                 "off" if args.persona_mode == "local" else configured_mode)
+        translator = build_translator(config, mode, allow_unresolved=args.allow_unresolved, provider=args.provider)
+        bundle_out = ws_path(args.bundle_out) if args.bundle_out else None
+        summary = run(args.input or [config["paths"]["input"]], ws_path(args.output or config["paths"]["output"]),
+                      scenario, translator, id_template=args.instance_id_template or d["instance_id_template"],
+                      manifest_version=d["manifest_version"], emit_instances=args.emit_instances,
+                      persona_mode=args.persona_mode, patches_path=ws_path(args.patches) if args.patches else None,
+                      include_unpatched=args.include_unpatched, resume=args.resume,
+                      include_agenda=not args.no_agenda, agendas_path=ws_path(args.agendas) if args.agendas else None,
+                      agenda_mode=args.agenda_mode, bundle_out=bundle_out, single_json_only=args.single_json_only)
+        if summary.get("stopped_reason") or (not summary["ready"] and args.persona_mode != "draft"):
+            return 2
+    except KeyboardInterrupt:
+        print("Stopped. Use --resume for this output directory if checkpoint.json is present.", file=sys.stderr)
+        return 130
+    except (TranslationError, ValueError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
         return 1
+    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

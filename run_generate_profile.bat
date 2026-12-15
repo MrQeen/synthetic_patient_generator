@@ -1,0 +1,78 @@
+@echo off
+setlocal EnableExtensions
+
+chcp 65001 >nul
+
+set "ROOT_DIR=%~dp0"
+if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
+
+set "GEN_SCRIPT=%ROOT_DIR%\synthetic_profile_generator\synthetic.py"
+set "BUNDLE_SCRIPT=%ROOT_DIR%\profile_translator\tools\generate_one_bundle.py"
+set "OUT_DIR=%ROOT_DIR%\output"
+
+if not exist "%GEN_SCRIPT%" (
+    echo [ERROR] Generator script not found: "%GEN_SCRIPT%"
+    if not "%NO_PAUSE%"=="1" pause
+    exit /b 1
+)
+if not exist "%BUNDLE_SCRIPT%" (
+    echo [ERROR] Bundle translator script not found: "%BUNDLE_SCRIPT%"
+    if not "%NO_PAUSE%"=="1" pause
+    exit /b 1
+)
+
+set "PY_CMD="
+where python >nul 2>&1
+if not errorlevel 1 (
+    set "PY_CMD=python"
+) else (
+    where py >nul 2>&1
+    if not errorlevel 1 set "PY_CMD=py -3"
+)
+
+if "%PY_CMD%"=="" (
+    echo ========================================================================
+    echo  [ERROR] Python 3.10+ was not found on PATH.
+    echo ========================================================================
+    echo  Install Python 3.10+ from https://www.python.org/ ^(check "Add Python to PATH"^)
+    echo  and run:  pip install -r requirements.txt
+    echo ========================================================================
+    if not "%NO_PAUSE%"=="1" pause
+    exit /b 1
+)
+
+if "%~1"=="" (
+    %PY_CMD% -B -c "import sys; sys.path.insert(0, r'%ROOT_DIR%\profile_translator'); import translate as t; cfg = t.load_config(); _, _, k = t.resolve_llm_config(cfg); sys.exit(0 if k else 2)" >nul 2>&1
+    if errorlevel 2 goto :missing_key
+    %PY_CMD% -B -u "%BUNDLE_SCRIPT%" --persona-mode llm --agenda-mode llm --out-dir "%OUT_DIR%"
+) else (
+    %PY_CMD% -B -u "%BUNDLE_SCRIPT%" --out-dir "%OUT_DIR%" %*
+)
+set "RUN_EXIT=%ERRORLEVEL%"
+
+echo.
+if not "%RUN_EXIT%"=="0" (
+    echo [ERROR] Profile generation exited with code %RUN_EXIT%.
+    if not "%NO_PAUSE%"=="1" pause
+    exit /b %RUN_EXIT%
+)
+
+if not "%NO_PAUSE%"=="1" pause
+exit /b 0
+
+:missing_key
+echo ========================================================================
+echo  [ERROR] OPENAI_API_KEY is not configured.
+echo ========================================================================
+echo  Set your OpenAI API key using ONE of these two methods:
+echo.
+echo    1. Create a .env file in this folder:
+echo         %ROOT_DIR%\.env
+echo       containing:
+echo         OPENAI_API_KEY=your_openai_api_key_here
+echo.
+echo    2. Or set OPENAI_API_KEY in your terminal environment before running.
+echo ========================================================================
+echo.
+if not "%NO_PAUSE%"=="1" pause
+exit /b 2

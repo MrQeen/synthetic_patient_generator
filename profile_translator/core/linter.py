@@ -1,4 +1,8 @@
-"""Local checks for the English phrases in the bundled dictionary."""
+"""Gate A: deterministic local checks for Tier 2 clinical/SP phrases.
+
+Every phrase that enters spec/clinical_sp_dictionary.json, whether seeded by hand or drafted by an LLM,
+must return an empty issue list from ``lint_phrase``.
+"""
 from __future__ import annotations
 
 import re

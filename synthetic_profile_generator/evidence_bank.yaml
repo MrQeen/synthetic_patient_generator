@@ -1,0 +1,2837 @@
+# Evidence bank for the synthetic PSCI profile generator.
+# Parameters live here, not in code. Every numeric value carries a source ID and an evidence tier.
+#
+# Tier 1  systematic review / meta-analysis / pooled multi-cohort (individual-participant) estimate, value read directly
+# Tier 2  guideline or scientific statement, national statistics, single large cohort, statute; or a value derived
+#         arithmetically from Tier 1-2 numbers (the derivation is written in `note`, and these stay expert_review_required)
+# Tier 3  TYB Synthetic Data and Generated Personal Information Patterns (stroke survivors at home visit 1, n = 30, cells < 5 suppressed; corpus statistics
+#         from 20-31 speakers). Aggregates only, no individual records.
+# Tier 4  expert_prior, expert_review_required: true. No direct stratified empirical value was found; the number is a
+#         placeholder that clinical experts must review. Tier 4 is never presented as a literature value.
+# Resolution per population mode (engine/dag_sampler.py):
+#   clinical_spectrum: first available of public -> prior -> tyb (TYB only where it is the sole empirical anchor)
+#   rehab_eligible   : mixture/blend of (public or prior) with weight 1 - w_tyb and tyb with weight w_tyb
+
+meta:
+  name: PSCI synthetic profile evidence bank
+  version: 2.0.1
+  date: '2026-12-05'
+  logic_diagram: Output/patient_model_draft_20261205/PSCI_synthetic_profile_logic_diagram_20261205.svg
+  inherits_from:
+  - Output/patient_model_draft_20261205/PSCI_synthetic_profiles_v0.1_20261205.md
+  - Output/patient_model_draft_20261205/sample_psci_profiles.py
+  tier_labels:
+    1: Tier 1 (systematic review / meta-analysis / pooled cohorts)
+    2: Tier 2 (guideline, statistics, cohort, statute, or arithmetic derivation)
+    3: Tier 3 (TYB local aggregate)
+    4: 'Tier 4 (expert_prior, expert_review_required: true)'
+  previous_working_version: 2.0.0
+  requested_comparison_version: 1.1.0
+  extraction_scope: Targeted systematic-review-style extraction of aggregate data, 2026-12-05 (v2.0.1 full-text PDF/XML verification,
+    phase-stratified anxiety, NHANES community chronic duration, and SHA-256 local provenance). No individual records stored
+    in outputs. Eligibility, source endpoints and transport are documented separately.
+  accounting: Count each sourced slot/effect once. Conditional tables count once, regardless of number of cells. Source-only
+    records and eligibility/design flags are not estimates. A partial empirical replacement may leave its parent prior in
+    place.
+population_modes:
+  clinical_spectrum:
+    description: Post-stroke survivors with VCI across the clinical spectrum, priors from systematic reviews, multi-centre
+      cohorts and guidelines. TYB aggregates are used only where no literature or prior exists.
+    w_tyb: 0.0
+    eligibility:
+      max_mrs: 5
+      max_aphasia: severe
+      max_verbal_language: severe
+      moca_floor: 8
+      age_low: 30
+      age_high: 90
+      min_onset_age: 25
+      allowed_languages:
+      - English
+      - Mandarin
+      - English_and_Mandarin
+      - Malay
+      - Tamil
+    eligibility_tier: 4
+  rehab_eligible:
+    description: Survivors who could take part in English-medium outpatient or online conversational cognitive rehabilitation.
+      Literature/prior values are blended with TYB aggregates (weight w_tyb). Severe global aphasia, bed-bound status (mRS
+      5), non-English-speaking status and dementia too severe for conversation are excluded.
+    w_tyb: 0.5
+    eligibility:
+      max_mrs: 4
+      max_aphasia: moderate
+      max_verbal_language: moderate
+      moca_floor: 12
+      age_low: 35
+      age_high: 85
+      min_onset_age: 25
+      allowed_languages:
+      - English
+    eligibility_tier: 4
+sources:
+  LO2019:
+    citation: Lo JW, Crawford JD, Desmond DW, et al. Profile of and risk factors for poststroke cognitive impairment in diverse
+      ethnoregional groups. Neurology 2019;93(24):e2257-e2271.
+    doi: 10.1212/WNL.0000000000008612
+    design: STROKOG IPD analysis; 13 studies (maximum 3,520), 3,146 in combined sample for principal analyses. Table 4 uses
+      available-case counts per domain; no single denominator for all outcomes.
+    read: Original full-text Methods and Results, Tables 2–4 (Table 4 p. e2264), Figure 1. Table 4 reports attention/processing
+      speed 32% (907/2841), memory 30% (873/2903), language 34% (1044/3086), perceptual motor 34% (871/2577), frontal executive
+      35% (977/2825); 6.68th normative percentile, 2–6 months. Side/subtype results in text are directional. Dryad supplementary
+      T13 could not be verified in this extraction.
+    pmid: '31712368'
+    pmcid: PMC6937495
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6937495/
+    sample_size: STROKOG IPD analysis; 13 studies (maximum 3,520), 3,146 in combined sample for principal analyses. Table
+      4 uses available-case counts per domain; no single denominator for all outcomes.
+    local_file: literatures/psci_evidence_bank/LO2019_Lo_2019_STROKOG_PSCI_Profile.pdf
+    local_sha256: 79254d24c499a116a622b5702c5a26f916276eba31092e56b50fa61a6c152d39
+  ELHUSSEINI2023:
+    citation: 'El Husseini N, Katzan IL, Rost NS, et al. Cognitive impairment after ischemic and hemorrhagic stroke: a scientific
+      statement from the American Heart Association/American Stroke Association. Stroke. 2023;54(6):e272–e291.'
+    doi: 10.1161/STR.0000000000000430
+    design: AHA/ASA scientific statement
+    read: PMC prevalence/incidence and diagnostic sections. CIND in the first year and PSD in first or recurrent strokes are
+      estimates from different populations, not a directly measured conditional major fraction.
+    pmid: '37125534'
+    pmcid: PMC12723706
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12723706/
+    sample: No single pooled sample for the statement
+    sample_size: No single pooled sample for the statement
+    local_file: literatures/psci_evidence_bank/ELHUSSEINI2023_ElHusseini_2023_AHA_ASA_PSCI_Statement.pdf
+    local_sha256: 085bb0df25613fdf158452902ae0b7f1dac4be6daaf21f5df3c3f49c3e63341c
+  SKROBOT2018:
+    citation: 'Skrobot OA, Black SE, Chen C, et al. Progress toward standardized diagnosis of vascular cognitive impairment:
+      Guidelines from the Vascular Impairment of Cognition Classification Consensus Study (VICCCS). Alzheimers Dement 2018;14(3):280-292.'
+    doi: 10.1016/j.jalz.2017.09.007
+    design: VICCCS-2 Delphi, six rounds, 65–79 respondents per round (p. 280), no patient cohort.
+    read: Local full article pp. 280–292 plus cover, 14 image-only pages; OCR on all and visual verification of Box 1, p.
+      287 (PDF p. 9); Tables 1–3. Executive function, attention, memory, language, visuospatial function are core. Both severities
+      allow one affected domain. Cognitive effects on independence distinguish mild from major, separately from motor/sensory
+      sequelae. No per-task dependence percentages.
+    pmid: '29055812'
+    pmcid: null
+    url: https://doi.org/10.1016/j.jalz.2017.09.007
+    sample_size: VICCCS-2 Delphi, six rounds, 65–79 respondents per round (p. 280), no patient cohort.
+    local_file: literatures/psci_evidence_bank/VICCCS_Guideline.pdf
+    local_sha256: 50ea472d145b8b22af7262cdeed7135c18349963a6caff9a3509a76164039b0d
+  PENDLEBURY2009:
+    citation: 'Pendlebury ST, Rothwell PM. Prevalence, incidence, and factors associated with pre-stroke and post-stroke dementia:
+      a systematic review and meta-analysis. Lancet Neurol. 2009;8(11):1006–1018.'
+    doi: 10.1016/S1474-4422(09)70236-4
+    design: Systematic review and meta-analysis of 30 cohorts
+    read: Local complete 13-page paper pp. 1006–1018. Methods and sample characteristics, Figs. 2–4 and Tables 1–5 reviewed.
+      Fig. 3 p. 1012 stratifies dementia after stroke; Table 5 p. 1014 separates a history of stroke before study entry from
+      subsequent recurrence. Web appendix not supplied.
+    pmid: '19782001'
+    pmcid: null
+    url: https://doi.org/10.1016/S1474-4422(09)70236-4
+    sample: 7,511 patients in 22 hospital and eight population-based cohorts
+    sample_size: 7,511 patients in 22 hospital and eight population-based cohorts
+    local_file: literatures/psci_evidence_bank/1-s2.0-S1474442209702364-main.pdf
+    local_sha256: 5e8aaf699a56f400f1399d8189dfb5202c24f6654a7ff03002539e36e953a83f
+  PENDLEBURY2019:
+    citation: 'Pendlebury ST, Rothwell PM; Oxford Vascular Study. Incidence and prevalence of dementia associated with transient
+      ischaemic attack and stroke: analysis of the population-based Oxford Vascular Study. Lancet Neurol. 2019;18(3):248–258.'
+    doi: 10.1016/S1474-4422(18)30442-3
+    design: Population-based cohort, Oxfordshire
+    read: 'Oxford repository full paper Results, Figs. 1–2 and Table 2. One-year dementia incidences 34.4% after NIHSS >10
+      vs 8.2% after NIHSS <3: all eligible survivors without pre-event dementia, not conditional on having NCD.'
+    pmid: '30784556'
+    pmcid: PMC6390174
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6390174/
+    sample: 2,305 with TIA or stroke
+    sample_size: 2,305 with TIA or stroke
+    local_file: literatures/psci_evidence_bank/PENDLEBURY2019_Pendlebury_2019_OXVASC_Dementia.pdf
+    local_sha256: 9493c8b81c92f673633eb15197cb058e7fe2956ef00c9b1a1c425686e55658a0
+  WEAVER2021:
+    citation: 'Weaver NA, Kuijf HJ, Aben HP, et al. Strategic infarct locations for post-stroke cognitive impairment: a pooled
+      analysis of individual patient data from 12 acute ischaemic stroke cohorts. Lancet Neurol 2021;20(6):448-459.'
+    doi: 10.1016/S1474-4422(21)00060-0
+    design: Individual-participant pooled analysis of 2,950 ischaemic strokes across 12 cohorts.
+    read: 'Local full article pp. 448–459 (12 searchable pages), Methods pp. 450–451, Results pp. 454–456 and Figures 2–3,
+      Table 2. No supplement figures or voxel arrays ingested. Figure 2D–F: any PSCI in 329/901 small subcortical (36.5%),
+      731/1488 cortical/large subcortical (49.1%), 302/708 infratentorial (42.7%); 147 had both supra- and infratentorial
+      infarcts. Figure 3: attention/executive 236/1087, language 222/1152, verbal memory 364/1150, processing speed 209/1011,
+      visuoconstruction/perception 311/927, visuospatial memory 51/369 in tested cortical/large subcortical cases. Voxel OR
+      >20 in selected locations for any PSCI does not yield whole-side/domain ORs.'
+    pmid: '33901427'
+    pmcid: null
+    url: https://doi.org/10.1016/S1474-4422(21)00060-0
+    sample_size: Individual-participant pooled analysis of 2,950 ischaemic strokes across 12 cohorts.
+    local_file: literatures/psci_evidence_bank/1-s2.0-S1474442221000600-main.pdf
+    local_sha256: c14c0e1db4a49a3df7b7c06ea6d1abcc69382a0b188cc01bbcbd0fc3f63e7b53
+  HACKETT2014:
+    citation: 'Hackett ML, Pickles K. Part I: frequency of depression after stroke: an updated systematic review and meta-analysis
+      of observational studies. Int J Stroke. 2014;9(8):1017-1025.'
+    doi: 10.1111/ijs.12357
+    design: Systematic review and random-effects meta-analysis of prospective consecutively recruited observational cohorts.
+    read: Local publisher PDF checked across all nine pages. Eligibility, composite depression endpoint and time windows p1018;
+      Table 1 pp1020-1021 and Fig 2 p1022 with accompanying DSM-major subgroup text and Discussion. No PMCID identified.
+    pmid: '25117911'
+    pmcid: null
+    url: https://doi.org/10.1111/ijs.12357
+    sample_size: 61 studies; 25,488 people.
+    local_pdf: literatures/psci_evidence_bank/hackett-pickles-2014-part-i-frequency-of-depression-after-stroke-an-updated-systematic-review-and-meta-analysis-of.pdf
+    local_pdf_sha256: 25322a721185d74dc6cb78992e6ee17c2ce73cd0f7ee2b9320f7cc0262eff192
+    local_file: literatures/psci_evidence_bank/hackett-pickles-2014-part-i-frequency-of-depression-after-stroke-an-updated-systematic-review-and-meta-analysis-of.pdf
+    local_sha256: 25322a721185d74dc6cb78992e6ee17c2ce73cd0f7ee2b9320f7cc0262eff192
+  KNAPP2020:
+    citation: 'Knapp P, Dunn-Roberts A, Sahib N, et al. Frequency of anxiety after stroke: an updated systematic review and
+      meta-analysis of observational studies. Int J Stroke 2020;15(3):244-255.'
+    doi: 10.1177/1747493019896958
+    design: Systematic review and random-effects meta-analysis of 97 observational cohorts (19 interview, 78 rating scale).
+    read: 'Local 67-page author manuscript PDF read in full (pp. 1–9 text, Figs. 1–3, references and tables). Overall anxiety
+      prevalence: 18.7% (95% CI 12.5–24.9%, 18 pooled interview studies) and 24.2% (95% CI 21.5–26.9%, 78 rating-scale studies).
+      Pooled rating-scale prevalence by time after stroke (pp. 6–7): <1 month 25.5% (18.6–32.3%, 19 studies); 1–5 months 23.6%
+      (18.9–28.2%, 24 studies); 6–12 months 21.5% (15.3–27.8%, 17 studies); 12–24 months 26.6% (16.8–36.3%, 11 studies); 24
+      months–10 years 26.0% (18.1–34.0%, 10 studies).'
+    pmid: '31980004'
+    pmcid: null
+    url: https://doi.org/10.1177/1747493019896958
+    sample_size: 97 studies (22,262 participants in abstract; aggregate 3,109 in interview studies and 23,153 in rating-scale
+      studies).
+    local_file: literatures/psci_evidence_bank/KNAPP2020_Knapp_2020_Anxiety_PostStroke_SR.pdf
+    local_sha256: c0bed31de330fc17f553098f9dc29e7cccc726659c5bb9671109790323b452b0
+  CUMMING2016:
+    citation: 'Cumming TB, Packer M, Kramer SF, English C. The prevalence of fatigue after stroke: A systematic review and
+      meta-analysis. Int J Stroke 2016;11(9):968-977.'
+    doi: 10.1177/1747493016669861
+    design: systematic review and meta-analysis
+    read: PubMed abstract checked 2026-12-05
+  HASAN2021:
+    citation: 'Hasan F, Gordon C, Wu D, et al. Dynamic Prevalence of Sleep Disorders Following Stroke or Transient Ischemic
+      Attack: Systematic Review and Meta-Analysis. Stroke 2021;52(2):655-663.'
+    doi: 10.1161/STROKEAHA.120.029847
+    design: systematic review and meta-analysis
+    read: PubMed abstract checked 2026-12-05
+  EDWARDS2018:
+    citation: 'Edwards JD, Kapoor A, Linkewich E, Swartz RH. Return to work after young stroke: a systematic review. Int J
+      Stroke. 2018;13(3):243-256.'
+    doi: 10.1177/1747493017743059
+    design: Systematic review, descriptive medians across working-age stroke cohorts.
+    read: Local 14-page full publication examined. Eligibility and definitions pp244-249; time-specific medians p245 Results;
+      individual predictors Tables 3-4 pp250-253; discussion and limitations. No PMCID identified.
+    pmid: '29189108'
+    pmcid: null
+    url: https://doi.org/10.1177/1747493017743059
+    sample_size: 29 studies; 18 fixed-time cohorts informed phase medians. No single pooled patient denominator for the medians.
+    local_pdf: literatures/psci_evidence_bank/edwards-et-al-2017-return-to-work-after-young-stroke-a-systematic-review.pdf
+    local_pdf_sha256: 491f2cf44f83d1e63f81294b7cde470c28d7c03fcd183a2b25c3722b177325ce
+    local_file: literatures/psci_evidence_bank/edwards-et-al-2017-return-to-work-after-young-stroke-a-systematic-review.pdf
+    local_sha256: 491f2cf44f83d1e63f81294b7cde470c28d7c03fcd183a2b25c3722b177325ce
+  FLOWERS2016:
+    citation: 'Flowers HL, Skoretz SA, Silver FL, et al. Poststroke Aphasia Frequency, Recovery, and Outcomes: A Systematic
+      Review and Meta-Analysis. Arch Phys Med Rehabil 2016;97(12):2188-2201.e8.'
+    doi: 10.1016/j.apmr.2016.03.006
+    design: systematic review and meta-analysis, 50 studies
+    read: abstract (PubMed, checked 2026-12-05)
+  VENKETASUBRAMANIAN2024:
+    citation: Venketasubramanian N. Stroke Demographics, Risk Factors, Subtypes, Syndromes, Mechanisms and Inter-Ethnic Differences
+      between Chinese, Malays and Indians in Singapore—A Hospital-Based Study. J Cardiovasc Dev Dis. 2024;11(6):180.
+    doi: 10.3390/jcdd11060180
+    design: Single-centre hospital-based observational study in Singapore.
+    read: Publisher full text, Methods, §3 Results, Tables 1 and 3, and §4 Discussion paragraph beginning with the comparison
+      of risk factors. Overall 76.5% were classified as ischaemic. For ischaemic stroke, the Discussion reports clinical syndromes
+      as LACI 55.0%, TACI 26.7%, PACI 9.0% and POCI 9.2% (rounding as published). OCSP clinical syndromes do not specify left/right
+      lesion side, direct imaging-confirmed small-vessel disease, or mixed diffuse injury.
+    pmid: '38921680'
+    pmcid: PMC11203577
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC11203577/
+    sample_size: 1,165 patients at Raffles Hospital, Singapore; OCSP clinical syndrome comparison excludes TIA and applies
+      to ischaemic stroke.
+    publisher_url: https://www.mdpi.com/2308-3425/11/6/180
+    local_file: literatures/psci_evidence_bank/VENKETASUBRAMANIAN2024_Venketasubramanian_2024_Singapore_Stroke_Cohort.pdf
+    local_sha256: 04649826c8a4d415a7f5644192b143bff361fea8b50e1a88ba81da68e08294db
+  TSAO2023:
+    citation: 'Tsao CW, Aday AW, Almarzooq ZI, et al. Heart Disease and Stroke Statistics-2023 Update: A Report From the American
+      Heart Association. Circulation 2023;147(8):e93-e621.'
+    doi: 10.1161/CIR.0000000000001123
+    design: national statistics report (US)
+    read: 'Local full-text JATS XML (PMC12135016, Chapter 15 Stroke / Table 15-1) read directly: each year approximately 795,000
+      people in the US experience a new or recurrent stroke (approximately 610,000 first attacks and 185,000 recurrent attacks;
+      GCNKSS/NINDS).'
+    pmid: '36695182'
+    pmcid: PMC12135016
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12135016/
+    sample_size: Multi-source US national surveillance synthesis (GCNKSS, NINDS, NHANES); ~795,000 annual US strokes.
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/TSAO2023_Tsao_2023_AHA_Heart_Stroke_Stats_PMC12135016.xml
+    local_sha256: 5e285a53aaa7d2aa8a67b0febf9c877ab7949700fab72203e7fec793ba782482
+  ROST2022:
+    citation: Rost NS, Brodtmann A, Pase MP, et al. Post-Stroke Cognitive Impairment and Dementia. Circ Res 2022;130(8):1252-1271.
+    doi: 10.1161/CIRCRESAHA.122.319951
+    design: narrative review (qualitative support only)
+    read: Local 37-page accepted manuscript PDF read (pp. 1–37, Tables 1–4 pp. 29–33, Figures 1–3 pp. 34–36). Reviews PSCID
+      risk factors, post-stroke trajectories (Figure 1), small-vessel disease substrates (Table 2, Figure 2), and NINDS-CSN
+      neuropsychological assessment frameworks (Tables 3–4); qualitative support only.
+    pmid: '35420911'
+    pmcid: null
+    url: https://doi.org/10.1161/CIRCRESAHA.122.319951
+    sample_size: Invited narrative synthesis; no single pooled cohort denominator.
+    local_file: literatures/psci_evidence_bank/ROST2022_Rost_2022_PSCI_CircRes_Review.pdf
+    local_sha256: 94aece177bcc671f3eec2492ff531d02d2216eb55ebafef7d2d08b29114ce71d
+  MACDONALD2017:
+    citation: 'MacDonald S. Introducing the model of cognitive-communication competence: A model to guide evidence-based communication
+      interventions after brain injury. Brain Inj 2017;31(13-14):1760-1780.'
+    doi: 10.1080/02699052.2017.1379613
+    design: Cognitive-communication competence model, no cohort denominator.
+    read: Local full-text conceptual model and discussion; no probability of clarification, repetition or discourse length
+      conditional on stroke profile.
+    pmid: '29064304'
+    pmcid: null
+    url: https://doi.org/10.1080/02699052.2017.1379613
+    sample_size: Cognitive-communication competence model, no cohort denominator.
+    local_file: literatures/psci_evidence_bank/MACDONALD2017_MacDonald_2017_Cognitive_Communication_Model.pdf
+    local_sha256: 09864b29b4617f230c0a487d88acc095f9c29b32d8323f4d97e6d61e435412b6
+  TOGLIA2000:
+    citation: Toglia J, Kirk U. Understanding awareness deficits following brain injury. NeuroRehabilitation 2000;15(1):57-70.
+    pmid: '11455082'
+    design: conceptual model (qualitative support for block 7 awareness)
+    read: abstract-level
+  SG_RRA_2026:
+    citation: Singapore Retirement and Re-employment Act 1993, minimum retirement age raised to 64 and re-employment age to
+      69 from 1 July 2026 (Retirement and Re-employment (Amendment) subsidiary legislation, Government Gazette 2026).
+    url: https://assets.egazette.gov.sg/2026/Legislative%20Supplements/Subsidiary%20Legislation%20Supplement/188.pdf
+    design: statute
+    read: 'Local official Singapore Government Gazette Subsidiary Legislation Supplement No. S 188/2026 (Retirement and Re-employment
+      (Prescribed Re-employment Age) Notification 2026, published 1 April 2026, operative 1 July 2026) read directly (pp.
+      1–2): prescribes a re-employment age of 69 years for employees attaining age 68 on or after 1 July 2026 under section
+      7A(11) of the Retirement and Re-employment Act 1993 (revoking S 547/2022). Companion statutory notification under the
+      same 1 July 2026 package raises the minimum retirement age to 64.'
+    local_file: literatures/psci_evidence_bank/SG_RRA_2026_Subsidiary_Legislation_188.pdf
+    local_sha256: 6c772068e15aa28359d06301ac3d2c500c237b2fdfe247ee6fd044d6a7ed1c6f
+  TYB_V1_AGG:
+    citation: TYB study, stroke survivors at home visit 1 (n = 30), group means, SDs and percentages; cells with < 5 people
+      suppressed. Tabulated in Output/patient_model_draft_20261205/PSCI_synthetic_profiles_v0.1_20261205.md section 2.
+    design: local cohort aggregate (no individual records stored in this module)
+  TYB_CORPUS_AGG:
+    citation: TYB labelled dialogue corpus aggregates (27 masters, 1,342 patient turns; speaker-level statistics for 20-31
+      speakers). Output/patient_model_draft_20261205/TYB_patient_model_draft_20261205.md sections 2.1-2.3.
+    design: local corpus aggregate (no utterances stored in this module)
+  EXPERT_PRIOR:
+    citation: Expert prior set by the generator authors as a placeholder; must be reviewed by clinical experts before use
+      in any publication.
+    design: none
+  MY_NSR2026:
+    citation: National Stroke Registry Malaysia. Malaysia National Stroke Registry Report 2017–2024. Ministry of Health Malaysia.
+      Clinical Research Centre, Hospital Sultanah Nur Zahirah, 2026. eISBN 978-629-94884-1-5.
+    doi: null
+    pmid: null
+    pmcid: null
+    url: https://www.moh.gov.my/images/04-penerbitan/laporan-registri-strok/Malaysia%20National%20Stroke%20Registry%202017-2024%20eBook%20Version.pdf
+    design: Participating-centre Malaysian national stroke registry, ischaemic and haemorrhagic admissions; 8,532 had presentation
+      NIHSS.
+    read: Title/copyright and scope, Chapter 2 initial presentation discussion pp. 24–25; original Table 2.12 p. 27 visually
+      inspected (PDF page 46). Table heading refers to 2024, accompanying text describes 2017–2024 for the 8,532 NIHSS observations.
+      Group boundaries taken from the table, not the discordant prose.
+    sample_size: 8532
+  WHITELEY2016:
+    citation: 'Whiteley WN, Emberson J, Lees KR, et al.; Stroke Thrombolysis Trialists’ Collaboration. Risk of intracerebral
+      haemorrhage with alteplase after acute ischaemic stroke: a secondary analysis of an individual patient data meta-analysis.
+      Lancet Neurol. 2016;15(9):925–933.'
+    doi: 10.1016/S1474-4422(16)30076-X
+    pmid: '27289487'
+    pmcid: null
+    url: https://helda.helsinki.fi/server/api/core/bitstreams/2419f263-936f-4b1f-88f7-27ea479bb77e/content
+    design: IPD meta-analysis of 9 randomised trials of alteplase vs control in acute ischaemic stroke; 6,756 randomised,
+      including 3,365 control.
+    read: Original Fig. 4 (p. 930) visually read and checked against caption and corresponding Results/Methods; follow-up
+      3–6 months. In IST-3, 125 deaths after 3 months but by 6 months were reassigned to mRS 5. Use control-arm mRS 0–4 only,
+      conditionally; subsequent mRS 5 remains unestimated here.
+    sample_size: 6756
+    local_file: literatures/psci_evidence_bank/WHITELEY2016_Whiteley_2016_STT_ICH_IPD.pdf
+    local_sha256: a2e9ea884b2d091c7412998f42ce890860d58506c3ecb7b2e717445f6460103d
+  AVERT2015:
+    citation: 'AVERT Trial Collaboration group. Efficacy and safety of very early mobilisation within 24 h of stroke onset
+      (AVERT): a randomised controlled trial. Lancet. 2015;386(9988):46–55.'
+    doi: 10.1016/S0140-6736(15)60690-0
+    pmid: '25892679'
+    pmcid: null
+    url: https://pubmed.ncbi.nlm.nih.gov/25892679/
+    design: Multicentre acute stroke RCT across 56 units in five countries (including Singapore and Malaysia); mixed ischaemic/ICH.
+    read: Local 10-page full text, pp. 46–55. Eligibility and measurement pp. 47–49, Table 1 p. 49, Table 3/Fig. 2 p. 50,
+      Fig. 4 p. 52. Marginal mRS and NIHSS bands with incompatible cutpoints are comparators only.
+    sample_size: 2104
+    local_file: literatures/psci_evidence_bank/1-s2.0-S0140673615606900-main.pdf
+    local_sha256: 44557baf1927c898bffce2731aa8adfe91a25c2aa5e681990f9b8e7da11f518c
+  EFFECTS2020:
+    citation: 'EFFECTS Trial Collaboration. Safety and efficacy of fluoxetine on functional recovery after acute stroke (EFFECTS):
+      a randomised, double-blind, placebo-controlled trial. Lancet Neurol. 2020;19(8):661–669.'
+    doi: 10.1016/S1474-4422(20)30219-2
+    pmid: '32702335'
+    pmcid: null
+    url: https://pubmed.ncbi.nlm.nih.gov/32702335/
+    design: Swedish stroke/rehabilitation-centre phase 3 RCT; 1,500 patients, randomised equally.
+    read: Local 9-page full text pp. 661–669; methods pp. 663–665, Table 1 p. 665, Fig. 2 and Table 2 p. 666, Table 3 p. 667,
+      checked intervention arms and endpoints. No compatible fatigue prevalence in main outcome tables.
+    sample_size: 1500
+    local_file: literatures/psci_evidence_bank/1-s2.0-S1474442220302192-main.pdf
+    local_sha256: 5168564aeac1efcfe9c55f52c148908497428be519c73158dda8990a35860c4a
+  FOCUS2019:
+    citation: 'FOCUS Trial Collaboration. Effects of fluoxetine on functional outcomes after acute stroke (FOCUS): a pragmatic,
+      double-blind, randomised, controlled trial. Lancet. 2019;393(10168):265–274.'
+    doi: 10.1016/S0140-6736(18)32823-X
+    pmid: '30528472'
+    pmcid: PMC6336936
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6336936/
+    design: Acute stroke RCT at 103 UK hospitals; 3,127 randomised.
+    read: OA version of record including Table 1 p. 269, Fig. 2 p. 270, Tables 2–3 p. 271 and methods. Stroke Impact Scale
+      and SF-36 vitality are reported as medians (quartiles); no joint NIHSS-band-by-mRS matrix in these tables.
+    sample_size: 3127
+    local_file: literatures/psci_evidence_bank/FOCUS2019_FOCUS_2019_Fluoxetine_Stroke_RCT.pdf
+    local_sha256: d4a581637f2e3c5b8c70c6b5c8d2fc11b86c8cf083ee5aad6acc6e30ec9d06a2
+  FOCUS2020HTA:
+    citation: 'Dennis M, Forbes J, Graham C, et al. Fluoxetine to improve functional outcomes in patients after acute stroke:
+      the FOCUS RCT. Health Technol Assess. 2020;24(22):1–94.'
+    doi: 10.3310/hta24220
+    pmid: '32452356'
+    pmcid: PMC7294394
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC7294394/
+    design: Same 3,127 FOCUS participants, not an independent cohort.
+    read: Chapter 4 Tables 10, 15–17, including the Table 17 p. 35 twelve-month mRS table. The journal Table 2 and companion
+      report Table 15 disagree on the placebo vitality upper quartile. Journal data used for extraction.
+    sample_size: 3127
+    local_file: literatures/psci_evidence_bank/FOCUS2020HTA_Dennis_2020_FOCUS_HTA.pdf
+    local_sha256: 24e3fef6a461d747bb207f9cf1d7bffcaaa8ab361b5523c670965337e32e89e0
+  PROFESS2008:
+    citation: 'Diener HC, Sacco RL, Yusuf S, et al.; PRoFESS Study Group. Effects of aspirin plus extended-release dipyridamole
+      versus clopidogrel and telmisartan on disability and cognitive function after recurrent stroke in patients with ischaemic
+      stroke in the Prevention Regimen for Effectively Avoiding Second Strokes (PRoFESS) trial: a double-blind, active and
+      placebo-controlled study. Lancet Neurol. 2008;7(10):875–884.'
+    doi: 10.1016/S1474-4422(08)70198-4
+    pmid: '18757238'
+    pmcid: PMC2772657
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC2772657/
+    design: Secondary prevention factorial RCT; 20,332 patients with index ischaemic stroke, 1,814 recurrent strokes.
+    read: PubMed and PMC methods/results, original full-text Table 3 (three-month mRS after recurrent stroke), Table 4 (Barthel)
+      and study endpoint definitions. Of 1,814 recurrent events, 1,633 had mRS at 3 months, including deaths as 6. No cross-classification
+      by index severity.
+    sample_size: 20332
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/PROFESS2008_Diener_2008_PRoFESS_Cog_Function_PMC2772657.xml
+    local_sha256: b1ca39e1205c89283ac14a1cbd4b140483cd91133bacd556a2037b5c2109c29f
+  ATACH2_2016:
+    citation: Qureshi AI, Palesch YY, Barsan WG, et al.; ATACH-2 Trial Investigators and the Neurological Emergency Treatment
+      Trials Network. Intensive Blood-Pressure Lowering in Patients with Acute Cerebral Hemorrhage. N Engl J Med. 2016;375(11):1033–1043.
+    doi: 10.1056/NEJMoa1603460
+    pmid: '27276234'
+    pmcid: PMC5345109
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC5345109/
+    design: Randomised acute, selected hypertensive spontaneous supratentorial ICH, 1,000 patients.
+    read: PMC/NEJM methods and Results, original Table 1 p. 1037. Both arms median NIHSS 11 (range 0–40, not IQR). The primary
+      90-day endpoint includes mRS 4–6; no compatible three-way distribution was extracted.
+    sample_size: 1000
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/ATACH2_2016_Qureshi_2016_ATACH2_ICH_RCT_PMC5345109.xml
+    local_sha256: 41fe9dcb168a9238767d74cf4b973cd6c6f782a9f672090733cc2f4b07e993b3
+  INTERACT2_2013:
+    citation: Anderson CS, Heeley E, Huang Y, et al.; INTERACT2 Investigators. Rapid Blood-Pressure Lowering in Patients with
+      Acute Intracerebral Hemorrhage. N Engl J Med. 2013;368(25):2355–2365.
+    doi: 10.1056/NEJMoa1214609
+    pmid: '23713578'
+    pmcid: null
+    url: https://pubmed.ncbi.nlm.nih.gov/23713578/
+    design: Multicentre ICH RCT; 2,839 randomised.
+    read: NEJM study abstract and primary article Results (Table 3 reference, disability or death at 90 days, mRS 3–6). No
+      severity-by-complete-ordinal-mRS table extracted.
+    sample_size: 2839
+  ENCHANTED2016:
+    citation: Anderson CS, Robinson T, Lindley RI, et al.; ENCHANTED Investigators and Coordinators. Low-Dose versus Standard-Dose
+      Intravenous Alteplase in Acute Ischemic Stroke. N Engl J Med. 2016;374(24):2313–2323.
+    doi: 10.1056/NEJMoa1515510
+    pmid: '27161018'
+    pmcid: null
+    url: https://pubmed.ncbi.nlm.nih.gov/27161018/
+    design: Randomised alteplase dose trial; 3,310 patients eligible for thrombolysis.
+    read: NEJM PDF summary and main article Results/Patients at Table 1. Pretreatment median NIHSS 8 (IQR 5–14); 90-day mRS
+      2–6 includes deaths. Thrombolysis-eligible case mix.
+    sample_size: 3310
+    local_file: literatures/psci_evidence_bank/ENCHANTED2016_Anderson_2016_ENCHANTED_AIS_RCT.pdf
+    local_sha256: 0a5f0cc61a1ed76bb2bf6c80f0085146b2893458867370e62eac82344c69d51e
+  HAGBERG2023:
+    citation: 'Hagberg G, Ihle-Hansen H, Abzhandadze T, Reinholdsson M, Ihle Hansen H, Sunnerhagen KS. Prognostic value of
+      acute National Institutes of Health Stroke Scale Items on disability: a registry study of first-ever stroke in the western
+      part of Sweden. BMJ Open. 2023;13:e080007.'
+    doi: 10.1136/bmjopen-2023-080007
+    pmid: '38110379'
+    pmcid: PMC10748889
+    url: https://bmjopen.bmj.com/content/13/12/e080007
+    sample_size: 1471
+    design: Riksstroke and Väststroke linked registry cohort at Sahlgrenska University Hospital, first-ever ischaemic or haemorrhagic
+      stroke.
+    read: Participants and exclusions p. 2; completeness, baseline Table 1 p. 3; mRS by baseline NIHSS, Fig. 2 p. 4, including
+      legend. Among 3,740 screened, 1,471 had data on both predictor and outcome; permanent institutional residents and deaths
+      excluded. Complete cases were milder. Within analysed sample 1,335 ischaemic, 136 haemorrhagic; no subtype-specific
+      mRS 5 curve.
+    local_file: literatures/psci_evidence_bank/HAGBERG2023_Hagberg_2023_Vaststroke_NIHSS_mRS.pdf
+    local_sha256: a276bfbc3f91c35ff205b29ca790e40e6b1aea34c734755f27c9b64951b0c867
+  SABER2020:
+    citation: Saber H, Saver JL. Distributional Validity and Prognostic Power of the National Institutes of Health Stroke
+      Scale in US Administrative Claims Data. JAMA Neurol. 2020;77(5):606–612.
+    doi: 10.1001/jamaneurol.2019.5061
+    pmid: '32065612'
+    pmcid: PMC7042858
+    url: https://jamanetwork.com/journals/jamaneurology/fullarticle/2761281
+    sample_size: 21685
+    design: US National Inpatient Sample. Weighted number of acute ischaemic stroke hospitalisations with documented NIHSS.
+    read: Original Results (p. 608) and Fig. 1 description; distribution by CMS bins as a US comparator. NIHSS was documented
+      for a minority of eligible admissions.
+  SU2025:
+    citation: 'Su Y, Qi W, Yu Y, et al. Analysis of prehospital delay in acute ischaemic stroke and its influencing factors:
+      a multicentre prospective case registry study in China. Stroke Vasc Neurol. 2025;10(5):637–647.'
+    doi: 10.1136/svn-2024-003535
+    pmid: '40037663'
+    pmcid: PMC12573343
+    url: https://svn.bmj.com/content/10/5/637
+    sample_size: 12167
+    design: Chinese multicentre prospective hospital registry of acute ischaemic stroke at 21 sites.
+    read: Study methods and Supplemental material Table 1, pp. 1, 4; NIHSS rows. Printed subgroup count sum is 12,168 although
+      table column header gives 12,167. Use rounded observed percentages for comparison only.
+    local_file: literatures/psci_evidence_bank/SU2025_Su_2025_China_AIS_NIHSS_Registry.pdf
+    local_sha256: c4ddc1deeab26444fd8bd4fc4d68984ffae1b6eaeff9540e04d432280c70bb57
+  LO2023:
+    citation: 'Lo JW, Crawford JD, Desmond DW, et al.; STROKOG Collaboration. Short-term trajectories of poststroke cognitive
+      function: A STROKOG Collaboration study. Neurology. 2023;100(23):e2331–e2341.'
+    doi: 10.1212/WNL.0000000000207281
+    pmid: '37072222'
+    pmcid: PMC10256128
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10256128/
+    design: Nine hospital cohorts, 1,149 analysed from 2,280 contributed.
+    read: 'Full-text Methods, Results: trajectory groups, Table 2 and Figure 1. At 3.6 months and 1 year median, low/medium/high-performance
+      classes were 17/48/35%. Class mean annual slopes −0.10, +0.11, +0.22 SD; only the last differed significantly from zero.
+      These are not individual change frequencies.'
+    sample_size: Nine hospital cohorts, 1,149 analysed from 2,280 contributed.
+    local_file: literatures/psci_evidence_bank/LO2023_Lo_2023_STROKOG_Trajectories.pdf
+    local_sha256: 32fb251ac932f614e43d827c98b72e2c48dd9c9fe7fbf8ac47c0222f90468821
+  OBAID2020:
+    citation: 'Obaid M, Flach C, Marshall I, Wolfe CDA, Douiri A. Long-term outcomes in stroke patients with cognitive impairment:
+      a population-based study. Geriatrics (Basel). 2020;5(2):32.'
+    doi: 10.3390/geriatrics5020032
+    pmid: '32443398'
+    pmcid: PMC7345015
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC7345015/
+    design: South London Stroke Register; 6,504 first strokes registered; 1,891 with paired cognitive assessments.
+    read: Full-text Methods §2.4; Results §§3.1, 3.3, Table 4, Total row. Seven days to three months, 708 improved (37%),
+      614 stable (33%), 569 deteriorated (30%), threshold 10% of maximum MMSE or AMT score. Mixed cognitive status; transport
+      to subacute PSCI requires review.
+    sample_size: South London Stroke Register; 6,504 first strokes registered; 1,891 with paired cognitive assessments.
+    local_file: literatures/psci_evidence_bank/OBAID2020_Obaid_2020_SLSR_Cognitive_Trajectories.pdf
+    local_sha256: 57c7a4631ff7d48f663bd22b97ec190e2590f23212d3aa8ef127460aeff58fde
+  YOON2017:
+    citation: 'Yoon JA, Kim DY, Sohn MK, et al. Factors associated with improvement or decline in cognitive function after
+      an ischemic stroke in Korea: the Korean stroke cohort for functioning and rehabilitation (KOSCO) study. BMC Neurol.
+      2017;17:9.'
+    doi: 10.1186/s12883-016-0780-3
+    pmid: '28073355'
+    pmcid: PMC5223558
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC5223558/
+    design: Korean prospective multicentre first-ever ischaemic stroke cohort, N=2,625 with 3- and 12-month tests, 890 cognitively
+      impaired at 3 months.
+    read: 'Full text, Methods and Table 2 (published p. 5), total subjects / impaired cognition subgroup: improved 321/890
+      (36.1%), stable 472/890 (53.0%), declined 97/890 (10.9%). Change by 3 or more K-MMSE points between 3 and 12 months;
+      stable = -2 to +2 points.'
+    sample_size: Korean prospective multicentre first-ever ischaemic stroke cohort, N=2,625 with 3- and 12-month tests, 890
+      cognitively impaired at 3 months.
+    local_file: literatures/psci_evidence_bank/YOON2017_Yoon_2017_KOSCO_Cognitive_Trajectories.pdf
+    local_sha256: f46a5969dd870855f52018fda53ad530b9507edea3500e2730932106330c21d3
+  KUSEC2023:
+    citation: 'Kusec A, Milosevich E, Williams OA, et al. Long-term psychological outcomes following stroke: the OX-CHRONIC
+      study. BMC Neurol. 2023;23:426.'
+    doi: 10.1186/s12883-023-03463-5
+    pmid: '38036966'
+    pmcid: PMC10688008
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10688008/
+    design: Long-term Oxford cohort N=105 at first wave (mean 4.57 years after stroke), 90 reassessed one year later; cognition
+      battery Ns 98/85 respectively.
+    read: 'Full-text Methods, Results, Tables 2–4. Published Table 4 p. 9, Montreal Cognitive Assessment row, anchor-based
+      1.22-point MCID: improved 20.0%, no change 37.7%, declined 42.3%. Recruitment excluded some older and more impaired
+      people by selection. Aggregate sample includes adults without PSCI.'
+    sample_size: Long-term Oxford cohort N=105 at first wave (mean 4.57 years after stroke), 90 reassessed one year later;
+      cognition battery Ns 98/85 respectively.
+    local_file: literatures/psci_evidence_bank/KUSEC2023_Kusec_2023_OX_CHRONIC.pdf
+    local_sha256: d63011803e600b8ce5b4519db406b845b3ff8d8684c393b7ae182d91c7b682e3
+  JACOVA2012:
+    citation: 'Jacova C, Pearce LA, Costello R, et al. Cognitive impairment in lacunar strokes: the SPS3 trial. Ann Neurol.
+      2012;72(3):351–362.'
+    doi: 10.1002/ana.23733
+    pmid: '23034910'
+    pmcid: PMC4198173
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4198173/
+    design: SPS3, N=3,020 MRI-defined lacunar stroke participants; 1,636 English-speaking participants in cognitive analysis.
+    read: Original Methods, Results and Tables 1–4. Table 1 all/English subgroup mRS 0/1/2/3+ = 15/51/25/9% and 15/52/26/7%;
+      assessments at entry 2 weeks–6 months. No mRS 3/4/5 split by acute NIHSS. Table 2 quantitative tests, not side-specific
+      ORs; Table 4 outcome is MCI. Disability and cognitive exclusion limit transport.
+    sample_size: SPS3, N=3,020 MRI-defined lacunar stroke participants; 1,636 English-speaking participants in cognitive analysis.
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/JACOVA2012_SPS3_Jacova_2012_SPS3_MCI_PMC4198173.xml
+    local_sha256: f808c0df8256578fc2e97990d8a714523bb1365d06bda8011c3ddf97429f8cbc
+  PEARCE2014:
+    citation: 'Pearce LA, McClure LA, Anderson DC, et al.; SPS3 Investigators. Effects of long-term blood pressure lowering
+      and dual antiplatelet treatment on cognitive function in patients with recent lacunar stroke: a secondary analysis from
+      the SPS3 randomised trial. Lancet Neurol. 2014;13(12):1177–1185.'
+    doi: 10.1016/S1474-4422(14)70224-8
+    pmid: '25453457'
+    pmcid: PMC4284947
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4284947/
+    design: SPS3 secondary analysis, 2,916 of 3,020 had entry CASI; repeated measures from the same trial as Jacova.
+    read: Full-text Results (study sample, annual CASI z-score change), PubMed metadata. Aggregate CASI change estimates in
+      lacunar survivors do not specify individual categorical direction or five domain-by-hemisphere ORs.
+    sample_size: SPS3 secondary analysis, 2,916 of 3,020 had entry CASI; repeated measures from the same trial as Jacova.
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/PEARCE2014_SPS3_Pearce_2014_SPS3_Lacunar_PSCI_PMC4284947.xml
+    local_sha256: 97cc8789e83e5b532b2a703b0537305d9bdd7fdd8fba46aeb6646e71aac1dfe0
+  RELEASE2022:
+    citation: RELEASE Collaborators. Precision rehabilitation for aphasia by patient age, sex, aphasia severity, and time
+      since stroke? A prespecified, systematic review-based, individual participant data, network, subgroup meta-analysis.
+      Int J Stroke. 2022;17(10):1067–1077.
+    doi: 10.1177/17474930221097477
+    pmid: '35422175'
+    pmcid: PMC9679795
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC9679795/
+    design: 25 RCTs, 959 individual participants in this analysis, all recruited for aphasia therapy.
+    read: Full-text Methods (prespecified median split) and Results/Table 1. WAB-AQ 482/11 trials; functional communication
+      533/14; auditory comprehension 550/16. Outcome = change after speech-language therapy. Severity is dichotomized by an
+      outcome-specific median. No four-category spontaneous repair/follow-up rates.
+    sample_size: 25 RCTs, 959 individual participants in this analysis, all recruited for aphasia therapy.
+    local_file: literatures/psci_evidence_bank/RELEASE2022_RELEASE_2022_Aphasia_IPD_Meta.pdf
+    local_sha256: 130d15aa10c9c1ea8ad61a6a26155caa78e6136f6ff33bad4478c068e4f99b0b
+  BARRETT2021:
+    citation: Barrett AM. Spatial neglect and anosognosia after right brain stroke. Continuum (Minneap Minn). 2021;27(6):1624–1645.
+    doi: 10.1212/CON.0000000000001076
+    pmid: '34881729'
+    pmcid: PMC9421660
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC9421660/
+    design: Clinical narrative review; no single participant sample.
+    read: Full-text overview and Table 6-1 (left/right neglect prevalence across settings). Neglect and unawareness of a specific
+      deficit are distinct from general underestimation of cognition. No covariate-specific three-category awareness odds.
+    sample_size: Clinical narrative review; no single participant sample.
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/BARRETT2021_Barrett_2021_Spatial_Neglect_PMC9421660.xml
+    local_sha256: 50cbf92897bde530fc5e3fdf8a59733a948ce046d6633ce17dd9159b48c1dfb9
+  LEUNG2011:
+    citation: Leung DPK, Liu KPY. Review of self-awareness and its clinical application in stroke rehabilitation. Int J Rehabil
+      Res. 2011;34(3):187–195.
+    doi: 10.1097/MRR.0b013e3283487f31
+    pmid: '21694602'
+    pmcid: null
+    url: https://doi.org/10.1097/MRR.0b013e3283487f31
+    design: Clinical review, multiple studies, no single sample.
+    read: Local PDF Methods, Table 1 and descriptions of awareness frameworks; heterogeneous definitions and task/context-specific
+      measures.
+    sample_size: Clinical review, multiple studies, no single sample.
+    local_file: literatures/psci_evidence_bank/LEUNG2011_Leung_2011_Self_Awareness_Stroke_Rehab_SR.pdf
+    local_sha256: 3b2a77255334cea173cb787d7943f711103e0444fc0e43f406f054897970399b
+  TOGLIA2022:
+    citation: 'Toglia J, Goverover Y. Revisiting the dynamic comprehensive model of self-awareness: a scoping review and thematic
+      analysis of its impact 20 years later. Neuropsychol Rehabil. 2022;32(8):1676–1725.'
+    doi: 10.1080/09602011.2022.2075017
+    pmid: '35583377'
+    pmcid: null
+    url: https://doi.org/10.1080/09602011.2022.2075017
+    design: Scoping review, 54 articles included out of 366 reviewed (Abstract).
+    read: Local PDF Methods and Results, assessment paradigms and implications. No comparable marginal probabilities for three
+      project awareness labels.
+    sample_size: Scoping review, 54 articles included out of 366 reviewed (Abstract).
+    local_file: literatures/psci_evidence_bank/TOGLIA2022_Toglia_2022_Dynamic_Awareness_Review.pdf
+    local_sha256: ce97bbcc2b667fd88f7db8e1ab330dc53d7d30979f00947ac3eb3b6f96c443df
+  MINGA2023:
+    citation: 'Minga J, Sheppard SM, Johnson M, Hewetson R, Cornwell P, Blake ML. Apragmatism: the renewal of a label for
+      communication disorders associated with right hemisphere brain damage. Int J Lang Commun Disord. 2023;58(2):651–666.'
+    doi: 10.1111/1460-6984.12807
+    pmid: '36448626'
+    pmcid: PMC10006294
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10006294/
+    design: Discussion paper, no denominator for spontaneous talk.
+    read: Local PDF, proposed definition and discussion of right-hemisphere language/pragmatic disturbances. Does not estimate
+      conditional probabilities on the generator response scale.
+    sample_size: Discussion paper, no denominator for spontaneous talk.
+    local_file: literatures/psci_evidence_bank/MINGA2023_Minga_2023_Right_Hemisphere_Communication.pdf
+    local_sha256: 6c706355f1ad84506346bf0f5cafcd9ce751c05d6a4e98bca4549e1e0e65e2b8
+  ALYAHYA2022:
+    citation: Alyahya RSW, Lambon Ralph MA, Halai A, Hoffman P. The cognitive and neural underpinnings of discourse coherence
+      in post-stroke aphasia. Brain Commun. 2022;4(3):fcac147.
+    doi: 10.1093/braincomms/fcac147
+    pmid: '35774183'
+    pmcid: PMC9240415
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC9240415/
+    design: 46 people with aphasia, 20 neurotypical controls.
+    read: Local PDF Methods and Results, Table 1, semantic coherence outcomes. Elicited discourse is not a categorical measure
+      of spontaneous repair, turn length or support needed in rehabilitation.
+    sample_size: 46 people with aphasia, 20 neurotypical controls.
+    local_file: literatures/psci_evidence_bank/ALYAHYA2022_Alyahya_2022_Aphasia_Discourse_Coherence.pdf
+    local_sha256: 018a601d0f4770349fa127407cdd608cd8027c23be304c9370ad5078c80967c7
+  FILLER2024:
+    citation: 'Filler J, Georgakis MK, Dichgans M. Risk factors for cognitive impairment and dementia after stroke: a systematic
+      review and meta-analysis. Lancet Healthy Longev. 2024;5(1):e31–e44.'
+    doi: 10.1016/S2666-7568(23)00217-9
+    pmid: '38101426'
+    pmcid: null
+    url: https://www.thelancet.com/article/S2666756823002179/pdf
+    design: Systematic review and meta-analysis
+    sample: 89 studies, 160,783 patients in the meta-analysis; contributing denominators vary by risk factor and outcome
+    read: 'Publisher original PDF pp. e32–e34 Methods/Results, pooled Table, Figs. 3–4 and Discussion. Native adjusted pooled
+      relative risks for PSCI/PSD respectively: age per year 1.03/1.08; education per year 0.92/0.93; NIHSS per point 1.07/1.13;
+      previous stroke 1.76/1.64; diabetes 1.29/1.38. These are not odds ratios for major versus mild NCD. Supplemental effect
+      data not assumed.'
+    sample_size: 89 studies, 160,783 patients in the meta-analysis; contributing denominators vary by risk factor and outcome
+    local_file: literatures/psci_evidence_bank/FILLER2024_Filler_2024_PSCI_Risk_Factors_SR.pdf
+    local_sha256: e31823302737edd5581669ccd316ff56bf008d59d7938561ceeb43115eb39d89
+  SCHELLHORN2021:
+    citation: 'Schellhorn T, Aamodt EB, Lydersen S, Aam S, Wyller TB, Saltvedt I, Beyer MK. Clinically accessible neuroimaging
+      predictors of post-stroke neurocognitive disorder: a prospective observational study. BMC Neurol. 2021;21:89.'
+    doi: 10.1186/s12883-021-02117-8
+    pmid: '33632149'
+    pmcid: PMC7905565
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC7905565/
+    design: Multicentre Norwegian Nor-COAST MRI cohort
+    sample: 231 total; 63 mild and 65 major NCD at three months
+    read: Publisher full paper Methods, Table 1 p. 6 and discussion of recruitment and severity. Mild and major classification
+      and their two-by-two aggregate counts verified directly.
+    sample_size: 231 total; 63 mild and 65 major NCD at three months
+    local_file: literatures/psci_evidence_bank/SCHELLHORN2021_Schellhorn_2021_NorCOAST_NCD.pdf
+    local_sha256: 62ceb47ca01fdce599798cae7d8ca164ca38f2e3d1f767a401338e15da489d56
+  GODEFROY2018:
+    citation: Godefroy O, Yaïche H, Taillia H, et al.; GRECogVASC Study Group. Who should undergo a comprehensive cognitive
+      assessment after a stroke? A cognitive risk score. Neurology. 2018;91(21):e1979–e1987.
+    doi: 10.1212/WNL.0000000000006544
+    pmid: '30333160'
+    pmcid: PMC6260202
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6260202/
+    design: French multicentre GRECogVASC cohort
+    sample: 404 assessed at six months; 320 with mRS ≥1, including 170 with any NCD
+    read: PMC full-text Results first paragraph immediately before Table 1. 129 mild and 41 major among 170 with NCD; authors
+      report 24.1% major. Multivariable model in this article predicts any NCD, not the contrast between major and mild.
+    sample_size: 404 assessed at six months; 320 with mRS ≥1, including 170 with any NCD
+  MUNTHEKAAS2020:
+    citation: 'Munthe-Kaas R, Aam S, Ihle-Hansen H, et al. Impact of different methods defining post-stroke neurocognitive
+      disorder: the Nor-COAST study. Alzheimers Dement (N Y). 2020;6(1):e12000.'
+    doi: 10.1002/trc2.12000
+    pmid: '32211505'
+    pmcid: PMC7085256
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC7085256/
+    design: Prospective multicentre Norwegian stroke cohort; comparison of case definitions
+    sample: 599 studied at three months; 332 classified with NCD by models A and B
+    read: Publisher PDF Figs. 2 and 4; Results paragraph following Table 1. Model B uses dependence for money or medication
+      and classifies 158/332 as major (48% reported). Test-only model A gives 249/332 (75%). Nor-COAST MRI subsample is not
+      independent evidence.
+    sample_size: 599 studied at three months; 332 classified with NCD by models A and B
+    local_file: literatures/psci_evidence_bank/MUNTHEKAAS2020_MuntheKaas_2020_NorCOAST_NCD_Defs.pdf
+    local_sha256: 3b919c828b098b831258343e46b949bdcf307c975a6852ff534a72b6cc96c8af
+  SEXTON2019:
+    citation: Sexton E, McLoughlin A, Williams DJ, et al. Systematic review and meta-analysis of the prevalence of cognitive
+      impairment no dementia in the first year post-stroke. Eur Stroke J. 2019;4(2):160–171.
+    doi: 10.1177/2396987318825484
+    pmid: '31259264'
+    pmcid: PMC6591758
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6591758/
+    design: Systematic review and random-effects meta-analysis
+    sample: 21 studies and 4,152 people in prevalence meta-analysis
+    read: PMC Data extraction, Table 1, Figs. 2–4. CIND among all stroke survivors pooled 38% (95% CI 32–43), 1,680/4,152
+      across studies, I-squared 92.5%. This does not estimate a major fraction among PSCI.
+    sample_size: 21 studies and 4,152 people in prevalence meta-analysis
+    local_file: literatures/psci_evidence_bank/SEXTON2019_Sexton_2019_CIND_PostStroke_SR.pdf
+    local_sha256: 85d11eb9d6631058705c9d7cab286b8d8221c3d698022dcfcfbf0ce564aaebd2
+  DONG2016:
+    citation: Dong Y, Xu J, Chan BPL, et al. The Montreal cognitive assessment is superior to national institute of neurological
+      disease and stroke-Canadian stroke network 5-minute protocol in predicting vascular cognitive impairment at 1 year.
+      BMC Neurol. 2016;16:46.
+    doi: 10.1186/s12883-016-0570-y
+    pmid: '27067253'
+    pmcid: PMC4828765
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4828765/
+    design: Singapore prospective ischemic stroke/TIA cohort
+    sample: 400 at baseline, 291 neuropsychologically evaluated at one year
+    read: Publisher Methods, Cognitive assessment and diagnosis, and Results/Table 1 discussion. One additional MoCA point
+      for primary schooling or below; 56/291 grouped as moderate to severe (moderate VCIND OR dementia). Scoring adjustment
+      does not estimate a yearly raw cognitive reserve slope.
+    sample_size: 400 at baseline, 291 neuropsychologically evaluated at one year
+    local_file: literatures/psci_evidence_bank/DONG2016_Dong_2016_Singapore_MoCA_VCI.pdf
+    local_sha256: bac42abbdeb141a92ace0cd953f01ce26d0211302a4d0ad5bf6db8ed3d138a85
+  ZUO2016:
+    citation: 'Zuo L, Dong Y, Zhu R, et al. Screening for cognitive impairment with the Montreal Cognitive Assessment in Chinese
+      patients with acute mild stroke and transient ischaemic attack: a validation study. BMJ Open. 2016;6:e011310.'
+    doi: 10.1136/bmjopen-2016-011310
+    pmid: '27406642'
+    pmcid: PMC4947786
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC4947786/
+    design: Chinese acute mild stroke/TIA diagnostic validation
+    sample: 102 patients
+    read: PMC Results, Table 2 and discussion. MoCA-Beijing ≤22 discriminated cognitive impairment at ≤2 weeks with sensitivity
+      0.85, specificity 0.88. This is not a VCI severity threshold or a sampling model.
+    sample_size: 102 patients
+    local_file: literatures/psci_evidence_bank/ZUO2016_Zuo_2016_Chinese_MoCA_PSCI.pdf
+    local_sha256: 945e1addccd633ada78321bdd8793e9de4ac626c703d07094d3fdd4eaf08aedd
+  TAN2017:
+    citation: Tan HH, Xu J, Teoh HL, et al. Decline in changing Montreal Cognitive Assessment (MoCA) scores is associated
+      with post-stroke cognitive decline determined by a formal neuropsychological evaluation. PLoS One. 2017;12(3):e0173291.
+    doi: 10.1371/journal.pone.0173291
+    pmid: '28346532'
+    pmcid: PMC5367691
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC5367691/
+    design: Prospective Singapore hospital stroke/TIA cohort
+    sample: 400 at baseline, 327 at 3–6 months, 275 with serial results at one year
+    read: PLOS full article Methods and Results, Fig. 1 and Table 1 text. First Results paragraph reports age 59.8 (SD 11.6)
+      and education 7.7 years (SD 4.3); from 3–6 months to one year 31/275 (11.3%) moved to a worse diagnostic category, 85/275
+      (30.9%) had a decline in MoCA scores. Not independent of similarly sampled Singapore studies.
+    sample_size: 400 at baseline, 327 at 3–6 months, 275 with serial results at one year
+    local_file: literatures/psci_evidence_bank/TAN2017_Tan_2017_Singapore_MoCA_Decline.pdf
+    local_sha256: 0509eaeeb9971535cb4e8937958d2ab5204a9df40fefa2dfd53f2a0277b79a7e
+  QUINN2021:
+    citation: Quinn TJ, Richard E, Teuschl Y, et al. European Stroke Organisation and European Academy of Neurology joint
+      guidelines on post-stroke cognitive impairment. Eur Stroke J. 2021;6(3):I–XXXVIII.
+    doi: 10.1177/23969873211042192
+    pmid: '34746430'
+    pmcid: PMC8564156
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8564156/
+    design: ESO/EAN clinical guideline and diagnostic accuracy evidence synthesis
+    sample: No single guideline N; 17 studies, 2,999 participants for best-performing MoCA threshold
+    read: PMC PICO 7, Table 4/Fig. 3. Pooled best-performing sensitivity 0.84 and specificity 0.71. Authors discuss cultural,
+      education and language factors and warn against diagnosing severity with a screening threshold.
+    sample_size: No single guideline N; 17 studies, 2,999 participants for best-performing MoCA threshold
+    local_file: literatures/psci_evidence_bank/QUINN2021_Quinn_2021_ESO_EAN_PSCI_Guideline.pdf
+    local_sha256: e406ed963e78be4c6aa747dfb56b4cc9184f215cd3665577932a93ebb5a23e0e
+  TANG2026:
+    citation: 'Tang EYH, Jackson E, Bajpai R, et al. Interventions to reduce cognitive decline post-stroke: an umbrella review.
+      Eur Stroke J. 2026;11(10):aakag122.'
+    doi: 10.1093/esj/aakag122
+    pmid: '42886840'
+    pmcid: PMC13674605
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC13674605/
+    design: Umbrella review of interventions
+    sample: 69 systematic reviews; 747 unique RCTs, 57,176 participants
+    read: PMC Methods and Results, Summary of included studies/Fig. 1/Table 1 and Discussion. Change in global cognition under
+      intervention cannot be interpreted as natural-history trajectory or severity odds.
+    sample_size: 69 systematic reviews; 747 unique RCTs, 57,176 participants
+    local_file: literatures/psci_evidence_bank/TANG2026_Tang_2026_Cognitive_Decline_PostStroke_Umbrella.pdf
+    local_sha256: 3a7f002d55cc606326fd033ea6515fe4c986ed785f4fa24bd44f5c2ddd924f8c
+  RAJABPOUR2026:
+    citation: 'Rajabpour M, Heydari A, Manzari Z, Ghandehari K, Mirhaghi A. Modifiable risk factors associated with readmission
+      in stroke survivors: an umbrella review. J Caring Sci. 2026;15(3):186–195.'
+    doi: 10.34172/jcs.33784
+    pmid: '43122038'
+    pmcid: null
+    url: https://www.jcstbzmed.com/Article/jcs-33784
+    design: Umbrella review of readmission
+    sample: 31 systematic reviews or meta-analyses
+    read: 'Publisher article page, structured Results and objective. Endpoint is hospital readmission at 30 days/one year.
+      Requested PMCID PMC13821260 did not independently resolve: not asserted as an identifier. No sampling parameters used.
+      Publisher full-text PDF, Table 1 p. 189 and associated results, independently checked. Readmission is the dependent
+      outcome; none of its odds ratios enter the sampler.'
+    sample_size: 31 systematic reviews or meta-analyses
+    local_file: literatures/psci_evidence_bank/RAJABPOUR2026_Rajabpour_2026_Stroke_Readmission_Umbrella.pdf
+    local_sha256: d369ae3c7184f3c05ae756a1e899934b48eeb396ecd5cc6cae0a78f54b8271a2
+  LIEW2025:
+    citation: 'Liew TM. A normative calculator for MoCA domain scores: proxy for Z-scores of conventional neuropsychological
+      tests. Alzheimers Res Ther. 2025;17:167.'
+    doi: 10.1186/s13195-025-01810-x
+    pmid: '40696367'
+    pmcid: PMC12281878
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12281878/
+    design: US Alzheimer Disease Center normative regression and validation
+    sample: 25,330 US participants aged ≥50; 11,371 cognitively normal in normative derivation
+    read: Local paper pp. 2–9, Tables 1–4, author workbook Regression!A1:I9, full and short calculator raw total formulas.
+      Regression!E9 is education coefficient for raw total. Domain maxima overlap in component items. The samples were not
+      Singapore stroke patients.
+    sample_size: 25,330 US participants aged ≥50; 11,371 cognitively normal in normative derivation
+    local_file: literatures/psci_evidence_bank/LIEW2025_Liew_2025_MoCA_Domain_ZScore_Calculator.pdf
+    local_sha256: fb7580e7a25e3117337e7b9b4048de7bd5051b070b291b0b86b2218634ef11cc
+  ABZHANDADZE2019:
+    citation: 'Abzhandadze T, Rafsten L, Lundgren Nilsson Å, Palstam A, Sunnerhagen KS. Very early MoCA can predict functional
+      dependence at 3 months after stroke: a longitudinal, cohort study. Front Neurol. 2019;10:1051.'
+    doi: 10.3389/fneur.2019.01051
+    pmid: '31681142'
+    pmcid: PMC6798188
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6798188/
+    design: Swedish hospital longitudinal stroke cohort
+    sample: '305'
+    read: Local full paper Methods and Tables 1–4, cutoff results p.5. Acute 36–48-hour MoCA ≤23 had 69.7% sensitivity/65.3%
+      specificity for functional dependence at three months. Direction/time ordering differs from the generator.
+    sample_size: '305'
+    local_file: literatures/psci_evidence_bank/ABZHANDADZE2019_Abzhandadze_2019_Early_MoCA_ADL.pdf
+    local_sha256: 57834c0de50b7a589c34d6b9b78f0bd6c96957faa6278b68fcb9898aa4f8e7c8
+  ZIETEMANN2018:
+    citation: Zietemann V, Georgakis MK, Dondaine T, et al. Early MoCA predicts long-term cognitive and functional outcome
+      and mortality after stroke. Neurology. 2018;91(20):e1838–e1850.
+    doi: 10.1212/WNL.0000000000006506
+    pmid: '30333158'
+    pmcid: null
+    url: https://doi.org/10.1212/WNL.0000000000006506
+    design: Prospective cohorts in Germany and France
+    sample: 274 (125 Germany, 149 France)
+    read: Local PDF Methods, Tables 1–3 and Discussion. Table 3, p. e1845, acute MoCA <26 predicts subsequent mRS >2 (OR 5.03
+      [2.20–11.51]) and IADL score <8 (2.48 [1.40–4.38]) across follow-up. Does not provide item-level IADL severity or contemporaneous
+      domain deductions.
+    sample_size: 274 (125 Germany, 149 France)
+    local_file: literatures/psci_evidence_bank/ZIETEMANN2018_Zietemann_2018_Early_MoCA_Outcome.pdf
+    local_sha256: 1217b6ec7feac08ebd77646982b18300984969b2a2d1704bd2fcf2f1114420eb
+  THAM2023:
+    citation: 'Tham XC, Phua VJX, Ho EKY, et al. Train-your-brain program to reduce depression, anxiety, and stress in stroke
+      survivors: a pilot community-based cognitive intervention study. Front Neurol. 2023;14:1163094.'
+    doi: 10.3389/fneur.2023.1163094
+    pmid: '37840940'
+    pmcid: PMC10569939
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10569939/
+    design: Singapore single-arm community intervention pilot
+    sample: 48 participants; 27 stroke survivors and 21 caregivers
+    read: Local paper Methods and aggregate Tables 1–6, pp. 7–8. Survivor and caregiver groups distinguished; pre/post intervention
+      scales do not yield population diagnostic severity, MoCA penalties, or spontaneous recovery estimates. Qualitative material
+      not exported.
+    sample_size: 48 participants; 27 stroke survivors and 21 caregivers
+    local_file: literatures/psci_evidence_bank/THAM2023_Tham_2023_TYB_Stroke_Pilot.pdf
+    local_sha256: b6dacc73fcbfd35f6ea1d9995ba361fb468953e63808c086ff01e7362391051f
+  VANRIJSBERGEN2019:
+    citation: 'van Rijsbergen MWA, Mark RE, Kop WJ, de Kort PLM, Sitskoorn MM. Psychological factors and subjective cognitive
+      complaints after stroke: Beyond depression and anxiety. Neuropsychol Rehabil. 2019;29(10):1671-1684.'
+    doi: 10.1080/09602011.2018.1441720
+    pmid: '29502474'
+    pmcid: null
+    url: https://doi.org/10.1080/09602011.2018.1441720
+    design: 'Observational stroke cohort: CLCE subjective cognitive complaints, three months after stroke, Netherlands.'
+    sample_size: 208 patients; 185 completed the cognitive assessment (Table 1).
+    read: Local publisher article (15 PDF pages incl cover) read. Methods pp1673-1677; Tables 1-3 pp1678-1679; Results and
+      Discussion pp1680-1682. Supplementary tables were not separately obtained. No PMCID identified.
+    local_pdf: literatures/psci_evidence_bank/Psychological factors and subjective cognitive complaints after stroke  Beyond
+      depression and anxiety.pdf
+    local_pdf_sha256: 39c03ab880a37d1188985a9bd4c083977e2f6fafb721281e249f657e8cc8f6cd
+    local_file: literatures/psci_evidence_bank/Psychological factors and subjective cognitive complaints after stroke  Beyond
+      depression and anxiety.pdf
+    local_sha256: 39c03ab880a37d1188985a9bd4c083977e2f6fafb721281e249f657e8cc8f6cd
+  KWOK2025:
+    citation: 'Kwok GYR, Yeong N, Law M, et al. Return to work after ischemic stroke in young adults: a multicenter cohort
+      study, systematic review, and meta-analysis. J Am Heart Assoc. 2025;14(8):e036427.'
+    doi: 10.1161/JAHA.124.036427
+    pmid: '40178096'
+    pmcid: PMC12132830
+    url: https://doi.org/10.1161/JAHA.124.036427
+    design: Retrospective cohort at two Singapore hospitals plus systematic review and meta-analysis of young adults with
+      ischaemic stroke.
+    sample_size: 562 Singapore admissions aged 18-50; 464 working/studying at baseline; 362 followed at 90 d. SR n=1,914 across
+      6 cohorts; RTW pooled n=1,574.
+    read: OA article methods, Tables 1-3 pp4-6, Figs 1-3 pp6-8, Discussion. Table 2 reports univariate 90-day mRS; Table 3
+      contains baseline predictors but no 90-day mRS. 100 eligible lost and 2 died before follow-up.
+    local_file: literatures/psci_evidence_bank/KWOK2025_Kwok_2025_Young_Stroke_RTW_SR.pdf
+    local_sha256: cefecbdcdddb28a4eef242e511127eeff05d4441396916550aac875d8f3a6d6e
+  USMAN2024:
+    citation: 'Usman JS, Wong TWL, Ng SSM. Relationships of post-stroke fatigue with mobility, recovery, performance, and
+      participation-related outcomes: a systematic review and meta-analysis. Front Neurol. 2024;15:1420443.'
+    doi: 10.3389/fneur.2024.1420443
+    pmid: '39440256'
+    pmcid: PMC11493601
+    url: https://doi.org/10.3389/fneur.2024.1420443
+    design: Systematic review and meta-analysis of post-stroke fatigue and functional outcomes.
+    sample_size: 28 studies; n=2,495.
+    read: PMC main text, Methods, Results (stroke severity/impairment and other outcomes), Fig 3E and Discussion. No four-symptom
+      joint estimates or comparable severity-band odds ratios.
+    local_file: literatures/psci_evidence_bank/USMAN2024_Usman_2024_PostStroke_Fatigue_SR.pdf
+    local_sha256: 35141aaaebffe4e1816ae88f549658af505d9263aa7ffe297a61ba8f48154a88
+  JOLLY2023:
+    citation: 'Jolly AA, Zainurin A, Mead G, Markus HS. Neuroimaging correlates of post-stroke fatigue: a systematic review
+      and meta-analysis. Int J Stroke. 2023;18(9):1051-1062.'
+    doi: 10.1177/17474930231192214
+    pmid: '37485902'
+    pmcid: PMC10614177
+    url: https://doi.org/10.1177/17474930231192214
+    design: Neuroimaging and fatigue systematic review and meta-analysis.
+    sample_size: 46 studies; n=6,543.
+    read: PMC classic HTML Methods, Results, Table 1, Fig 2 lesion-lateralization meta-analysis, Discussion. Depression considered
+      a potential confounder. No six pairwise symptom correlations.
+    local_file: literatures/psci_evidence_bank/JOLLY2023_Jolly_2023_PostStroke_Fatigue_Neuroimaging_SR.pdf
+    local_sha256: 0ea64056c0c9798bcdf6924ec6828311e317fda7f261d481c05ef24bb58317a3
+  OZKAN2024:
+    citation: 'Ozkan H, Ambler G, Banerjee G, Mitchell JJ, Barbato C, Browning S, Leff AP, Simister RJ, Werring DJ. Prevalence,
+      predictors, and patterns of patient reported non-motor outcomes six months after stroke: a prospective cohort study.
+      Lancet Reg Health Eur. 2024;47:101080.'
+    doi: 10.1016/j.lanepe.2024.101080
+    pmid: '39498117'
+    pmcid: PMC11532962
+    url: https://doi.org/10.1016/j.lanepe.2024.101080
+    design: SIGNAL prospective North Central London registry, ischaemic stroke/ICH; patient-reported PROMIS domains, six months.
+    sample_size: 3,080 of 3,338 eligible surviving patients; 4.1% proxy-assisted; each supplied at least two nonmotor outcomes.
+    read: OA full article Methods pp3-4 (PROMIS T>=55; inter-domain statistics are Cohen kappa), Table 1 p5, Figs 1/3/4 pp6/8/9
+      and adjacent Results p5; individual pairwise complete-case margins and n not reported in main figures. Independent supplement
+      not opened.
+    local_file: literatures/psci_evidence_bank/OZKAN2024_Ozkan_2024_SIGNAL_NonMotor_Outcomes.pdf
+    local_sha256: 2a8f8dac16a60834d446b67e42fe433b73298fbf3bd367156f9197ffe07710ae
+  SVE2026:
+    citation: Sve MK, Kiplesund J, Indredavik B, Lydersen S, Tiller KH, Phan A, Wethal T. Symptoms of anxiety and depression
+      after ischemic stroke. Acta Neurol Scand. 2026;2026:5591145.
+    doi: 10.1155/ane/5591145
+    pmid: null
+    pmcid: null
+    url: https://doi.org/10.1155/ane/5591145
+    design: Longitudinal secondary analysis of the Norwegian first-ever ischaemic stroke MIDNOR cohort.
+    sample_size: 696 participants with HADS data, 3-month/1-year/3-year depression counts based on n=565/619/527, anxiety
+      n=563/618/527.
+    read: OA publisher article Methods, Results and Table 2 (p6), confirmed against the publisher HTML table. Observed, complete
+      available HADS categories per visit; no PMID/PMCID verified.
+  TANAKA2014:
+    citation: 'Tanaka H, Toyonaga T, Hashimoto H. Functional and occupational characteristics predictive of a return to work
+      within 18 months after stroke in Japan: implications for rehabilitation. Int Arch Occup Environ Health. 2014;87(4):445-453.'
+    doi: 10.1007/s00420-013-0883-8
+    pmid: '23677520'
+    pmcid: PMC3996276
+    url: https://doi.org/10.1007/s00420-013-0883-8
+    design: Prospective Japanese hospital cohort of employed stroke survivors; working at 18 months from onset.
+    sample_size: 351 enrolled, 250 completed 18-month survey (101 lost, including four deaths).
+    read: OA original Methods pp446-447, Table 1 pp448-450; discharge vs initial mRS distinguished; follow-up attrition in
+      Discussion. A primary study included by Edwards; not independent evidence of the same effect.
+    local_file: literatures/psci_evidence_bank/TANAKA2014_Tanaka_2014_Japan_Stroke_RTW.pdf
+    local_sha256: 06b6e49bfdf2a0ea7db41ef7bb748ce8f8c8b423dc9ccf0e6ec569b94ecf94a2
+  DELLASALA2022:
+    citation: 'Della Sala S, Cocchini G, Beschin N, Fowler EA, Kaschel P, McIntosh RD. VATA-ADL: The Visual Analogue Test
+      for Anosognosia for Activities of Daily Living. Arch Clin Neuropsychol. 2022;37(6):1185-1198.'
+    doi: 10.1093/arclin/acac009
+    pmid: '35313346'
+    pmcid: null
+    url: https://doi.org/10.1093/arclin/acac009
+    design: Instrument-development and validation study of patient-informant discrepancy for basic and instrumental activities.
+    sample_size: 61 older-person/informant dyads in validation; 80 post-acute stroke patients and their informants in the
+      clinical study.
+    read: 'Original publisher PDF: clinical results, Analysis of Patient Self-Estimation pp1192-1193 and Fig 2. 39/80 overestimated
+      abilities and 9/80 underestimated abilities. Discussion and accepted-manuscript version cross-checked. No PMCID identified.'
+    local_file: literatures/psci_evidence_bank/DELLASALA2022_DellaSala_2022_VATA_ADL.pdf
+    local_sha256: 7625697f17c7f942ecb3dfb9779f465fafe67503ab55e7cbdef4e64bbeae0267
+  NRDO2023:
+    citation: 'National Registry of Diseases Office. Singapore Stroke Registry Annual Report 2023. Singapore: Health Promotion
+      Board; published 2026.'
+    url: https://isomer-user-content.by.gov.sg/737/6b05066b-2994-4dd4-ac08-c73c84e6900d/Singapore%20Stroke%20Registry%20Annual%20Report%202023.pdf
+    doi: null
+    pmid: null
+    pmcid: null
+    sample_size: 10664
+    design: National registry of stroke episodes in Singapore residents.
+    read: 2023 rows, Tables 5.1.4, 5.1.6, 5.1.8; Figure 5.4.1, pp. 47–48. Age is age at onset; see the table on p. 10.
+    local_file: literatures/psci_evidence_bank/SG_NRDO_Singapore_Stroke_Registry_Annual_Report_2023.pdf
+    local_sha256: ce11391785472018a9af1577b80fb4b1bf88b22ec0539060fd4a8fd0c05af3d5
+  KOH2016SG:
+    citation: Koh CHG, Tan SYJ, Loh ZHA, Ong PH, Wee LE, Chen C, et al. The association between patient profile and caregiver
+      factors amongst recent stroke survivors admitted to community hospitals in Singapore. The Singapore Family Physician.
+      2016;42(3):88–100.
+    url: https://www.cfps.org.sg/publications/the-singapore-family-physician/article/1041_pdf
+    doi: null
+    pmid: null
+    pmcid: null
+    sample_size: 3796
+    design: All community hospitals, Singapore 1996–2005. Retrospective rehabilitation cohort.
+    read: Methods pp. 88–89; Table I pp. 93–94, Tables IV–V. Married 2,000, never married/widowed/divorced 1,794; 2 not recorded.
+      Primary caregiver identity is available for 3,429 (947 spouses, 739 child/parent, 1,412 live-in paid foreign domestic
+      workers).
+  CNSRIII2019:
+    citation: 'Wang Y, Jing J, Meng X, et al. The Third China National Stroke Registry (CNSR-III) for patients with acute
+      ischaemic stroke or transient ischaemic attack: design, rationale and baseline patient characteristics. Stroke Vasc
+      Neurol. 2019;4(3):158–164.'
+    doi: 10.1136/svn-2019-000242
+    pmid: '31709123'
+    pmcid: PMC6812638
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC6812638/
+    sample_size: 15,166 participants at 201 hospitals; 14,146 with ischaemic stroke and 1,020 with transient ischaemic attack.
+    design: Prospective multicentre hospital registry in China; haemorrhagic strokes were ineligible.
+    read: Full-text Results, Figure 2 and Tables 2–3; identifiers independently checked in PubMed. Table 2 gives age 62.2
+      years (SD 11.3), 31.7% female, and admission NIHSS median 3 (IQR 1–6) in the combined cohort. Recorded hypertension
+      was 62.6%, diabetes 23.1%, and hypercholesterolaemia 7.9%. Among the 14,146 ischaemic strokes, 51.7% had NIHSS 0–3.
+      The 93.3% ischaemic share has a stroke-or-TIA denominator; it cannot estimate an ischaemic-versus-haemorrhagic split.
+    local_file: literatures/psci_evidence_bank/CNSR3_2019_Wang_2019_CNSR3_Cohort_Design.pdf
+    local_sha256: 176a491b8dbaf2510ca9ddfc459aee3c25a65c012a7e8aa4a97a4c7b5d4b091a
+  CHINASURVEILLANCE2021:
+    citation: Tu WJ, Wang LD; Special Writing Group of China Stroke Surveillance Report. China stroke surveillance report
+      2021. Mil Med Res. 2023;10(1):33.
+    doi: 10.1186/s40779-023-00463-x
+    pmid: '37468952'
+    pmcid: PMC10355019
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10355019/
+    sample_size: 3,418,432 stroke hospitalisations from 1,599 hospitals in 2020 for Table 1; other sections use separate surveys
+      and registries.
+    design: National surveillance synthesis, including hospital admissions and population screening in China.
+    read: Full-text hospital surveillance section pp. 10–11 and Table 1 p. 11; metadata checked in PubMed. Table 1 reports
+      2,801,380 ischaemic admissions, 510,928 intracerebral haemorrhages and 106,124 subarachnoid haemorrhages. Of all admissions,
+      59.1% were male; mean age was 65.700 years (SE 0.006). The dispersion is an SE, not a population SD.
+    local_file: literatures/psci_evidence_bank/TU2023_Tu_2023_China_Stroke_Surveillance_2021.pdf
+    local_sha256: 0214a0d3dd33838ac05e02b71985255e941e449d7dec15116c3e8ac106c39675
+  AHASTATS2025:
+    citation: 'Martin SS, Aday AW, Allen NB, et al.; American Heart Association Council on Epidemiology and Prevention Statistics
+      Committee and Stroke Statistics Committee. 2025 Heart Disease and Stroke Statistics: A Report of US and Global Data
+      From the American Heart Association. Circulation. 2025;151(8):e41–e660.'
+    doi: 10.1161/CIR.0000000000001303
+    pmid: '39866113'
+    pmcid: PMC12256702
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC12256702/
+    sample_size: No unique N for this multisource report; 9.4 million is a weighted US population estimate, not the NHANES
+      sample size.
+    design: US national and global surveillance synthesis; US adult prevalence based on NHANES 2017–March 2020.
+    read: Full-text Chapter 1, 'About These Statistics' and 'Disease Prevalence'; directly checked the official accompanying
+      2025 Sex, Race, Ethnicity, and CVD Fact Sheet, p. 3, Stroke rows, both sexes and sex-specific columns. Estimated US
+      adult stroke prevalence was 3.3% (9.4 million), 2.9% in men and 3.6% in women. These are percentages among adults of
+      each sex, not the sex composition of Singapore stroke admissions. No NHANES individual records used.
+    companion_url: https://professional.heart.org/-/media/phd-files-2/science-news/2/2025-heart-and-stroke-stat-update/factsheets/2025-stats-update-fact-sheet-sex-and-race-and-cvd.pdf
+    local_file: literatures/psci_evidence_bank/oa_fulltext_xml/MARTIN2025_Martin_2025_AHA_Stats_Update_PMC12256702.xml
+    local_sha256: 81effa909b3fe833929c87ec03ca29257b475c2799a8d8dcae94421b524fe2b5
+  TYAGI2021:
+    citation: 'Tyagi S, Koh GCH, Luo N, et al. Role of caregiver factors in outpatient medical follow-up post-stroke: observational
+      study in Singapore. BMC Fam Pract. 2021;22(1):74.'
+    doi: 10.1186/s12875-021-01405-z
+    pmid: '33853544'
+    pmcid: PMC8048235
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC8048235/
+    sample_size: 256 stroke survivor–family caregiver dyads.
+    design: Singapore prospective observational cohort; a caregiver was required for these dyadic analyses.
+    read: Full-text Table 1 pp. 5–6, caregiver relationship, co-residing and instrumental support rows. Of 256 family caregivers,
+      155 were spouses, 74 adult children, 10 siblings and 17 other caregivers; 227 co-resided. General household help from
+      a foreign domestic worker was recorded for 208 dyads, and specific help for the stroke patient for 33. These items do
+      not identify the worker as the primary caregiver, and the table has no joint breakdown by co-residing status, relationship
+      and age.
+    local_file: literatures/psci_evidence_bank/TYAGI2021_Tyagi_2021_Singapore_Caregiver_Followup.pdf
+    local_sha256: 2a4f1e941ffcd852b3e89bed49ef42c0eea8901b7f0ac684cc2011df65864db5
+  TYAGI2023:
+    citation: Tyagi S, Luo N, Tan CS, et al. Qualitative study exploring heterogeneity in caregiving experiences post-stroke
+      in Singapore. BMJ Open. 2023;13(3):e055988.
+    doi: 10.1136/bmjopen-2021-055988
+    pmid: '36921949'
+    pmcid: PMC10030476
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC10030476/
+    sample_size: 26 stroke survivors and 35 caregivers interviewed; selected caregiver items have 34 responses.
+    design: Qualitative descriptive study with purposive sampling and interviews in Singapore; caregiver definition required
+      unpaid care.
+    read: Full-text Methods (Participants), Results and Table 2 (demographic characteristics). Table 2 records 18 adult-child
+      caregivers, and 28 yes/6 no responses to co-residence. Its foreign domestic worker item records 22 yes/12 no. The study
+      sampled informants to understand different experiences; there is no population prevalence estimate or representative
+      helper-as-primary-caregiver probability.
+    local_file: literatures/psci_evidence_bank/TYAGI2023_Tyagi_2023_Singapore_Caregiver_Heterogeneity.pdf
+    local_sha256: f4c23bd3056df558e0330c00ad4d87b7cdd25d9b93c0ceb9e8408bde78b8f0ed
+  KIRCHBERGER2022:
+    citation: Kirchberger I, Wallner F, Linseisen J, Zickler P, Ertl M, Naumann M, Meisinger C. Factors Associated With Early
+      and Late Post-stroke Fatigue in Patients With Mild Impairment. Results From the Stroke Cohort Study Augsburg. Front
+      Neurol. 2022;13:852486.
+    doi: 10.3389/fneur.2022.852486
+    pmid: '35359631'
+    pmcid: PMC8964017
+    url: https://doi.org/10.3389/fneur.2022.852486
+    sample_size: 505
+    design: German prospective stroke cohort, predominantly mildly impaired. 505 observations with 3- and 12-month assessments.
+    read: Original article methods and Tables 2, 3 and 5. FAS severity thresholds and visit-specific denominators verified.
+      Table 5 gives PHQ-9 by FAS counts, including 75/505 joint cases at 3 months and 82/505 at 12 months; measures differ
+      from SIGNAL and illustrate instrument dependence.
+    local_file: literatures/psci_evidence_bank/KIRCHBERGER2022_Kirchberger_2022_Augsburg_Fatigue.pdf
+    local_sha256: 9bc74092aad27e6c78dd7bf0e84aa9c4642ae84496ba43acd64a3910940ba415
+  TAY2016:
+    citation: Tay SS, Wee TC, Mohamed Noor S, Hassan N. View towards Rehabilitation in the Home – A Survey of Patient's Mindset
+      towards a Home Rehabilitation Programme. Ann Acad Med Singap. 2016;45(12):560–562.
+    doi: 10.47102/annals-acadmedsg.v45n12p560
+    pmid: '28062885'
+    pmcid: null
+    url: https://annals.edu.sg/wp-content/uploads/2021/10/AAMS_V45N12_December2016.pdf#page=32
+    sample_size: 100
+    design: Single-centre Singapore survey of stroke rehabilitation inpatients, 2013–2015.
+    read: Publisher PDF, recruitment p. 560 and Table 1 p. 561. Domestic helper at home and proposed primary caregiver after
+      discharge are different variables. MMSE >=25 was required; dysphasia, cognitive impairment and nursing-home referrals
+      were excluded.
+    local_file: literatures/psci_evidence_bank/TAY2016_Tay_2016_Singapore_Home_Rehab_Survey.pdf
+    local_sha256: 2dfbdf546fb65338f83d8bc5aefa8f9eb0a4ba199d7aa0e4c95adf78562a0aa8
+  AFFINITY2020:
+    citation: 'AFFINITY Trial Collaboration. Safety and efficacy of fluoxetine on functional outcome after acute stroke (AFFINITY):
+      a randomised, double-blind, placebo-controlled trial. Lancet Neurol. 2020;19(8):651–660.'
+    doi: 10.1016/S1474-4422(20)30207-6
+    pmid: '32702334'
+    pmcid: null
+    url: https://pubmed.ncbi.nlm.nih.gov/32702334/
+    sample_size: 1280
+    design: Multicountry randomised trial.
+    read: Local 215-page author accepted manuscript and protocol/appendix PDF read (main text pp. 1–26, Figure 1 trial profile
+      p. 31, Table 1 baseline characteristics p. 37, Table 2 6-month secondary outcomes p. 40). Randomised 1,280 acute stroke
+      patients across Australia, New Zealand and Vietnam; 6-month mRS analysed in 624 fluoxetine and 632 placebo patients;
+      PHQ-9 and SF-36 vitality reported at treatment-arm level without joint NIHSS-by-mRS conditional tables.
+    local_file: literatures/psci_evidence_bank/AFFINITY2020_Hankey_2020_AFFINITY_Fluoxetine_RCT_AAM.pdf
+    local_sha256: c4421e42a87b68064e3a4dcf92f783c2d0e4b70a69a044a2c669011850ea970d
+  CDC_STROKE_FACTS:
+    citation: 'Centers for Disease Control and Prevention. Stroke Facts. Atlanta, GA: CDC. Fast facts, annual US stroke figures.'
+    doi: null
+    pmid: null
+    pmcid: null
+    url: https://www.cdc.gov/stroke/data-research/facts-stats/
+    sample_size: Annual US estimates, approximately 795,000 stroke events and 185,000 occurring in people with a previous
+      stroke.
+    design: National public summary of annual event counts, not a risk of subsequent recurrence.
+    read: Fast facts, bullets on events, first strokes and persons with a prior stroke. The underlying counts are approximate.
+      The same section reports about 87% ischaemic, compared with 81.3% in the 2023 Singapore registry.
+  NHANES_STROKE_2013_2023:
+    citation: 'Centers for Disease Control and Prevention (CDC), National Center for Health Statistics (NCHS). National Health
+      and Nutrition Examination Survey (NHANES) Public-Use Data Files: 2013–2014 (DEMO_H, MCQ_H), 2017–2018 (DEMO_J, MCQ_J),
+      and August 2021–August 2023 (DEMO_L, MCQ_L). Hyattsville, MD: U.S. DHHS.'
+    doi: null
+    pmid: null
+    pmcid: null
+    url: https://wwwn.cdc.gov/nchs/nhanes/
+    design: Nationally representative cross-sectional US community household survey; self-reported physician-diagnosed stroke
+      (MCQ160F == 1).
+    sample_size: '842 adult community stroke survivors across three cycles (2013–2014: 202; 2017–2018: 273; 2021–2023: 367);
+      413 chronic survivors >=1 year post-stroke with recorded age at stroke in 2013–2014 and 2017–2018 (339 non-top-coded
+      age <80).'
+    read: 'Local SAS transport (.xpt) files verified directly: RIDAGEYR minus MCQ180F (2013–2014) / MCD180F (2017–2018) among
+      survivors >=1 year post-stroke yields unweighted Q1=3.0, median=7.0, Q3=15.0 years (N=413; survey-weighted WTINT2YR/2
+      non-top-coded N=339: Q1=3.00, median=7.00, Q3=15.00). Household size DMDHHSIZ > 1 across all three cycles is 605/842
+      (71.9%). 2021–2023 MCQ_L did not collect age at stroke.'
+    local_files:
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2013_2014/DEMO_H.xpt
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2013_2014/MCQ_H.xpt
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2017_2018/DEMO_J.xpt
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2017_2018/MCQ_J.xpt
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2021_2023/DEMO_L.xpt
+    - literatures/psci_evidence_bank/national_datasets/nhanes_2021_2023/MCQ_L.xpt
+    local_sha256_map:
+      literatures/psci_evidence_bank/national_datasets/nhanes_2013_2014/DEMO_H.xpt: f8f0cbb3085a323d4cde22349b164878fea1e64dbc404e65b5815c7816b547d7
+      literatures/psci_evidence_bank/national_datasets/nhanes_2013_2014/MCQ_H.xpt: 5c83210e6e1fe929282621322ed0f94d95cdb0a37ccaff36f703ab0b2e7b9dc6
+      literatures/psci_evidence_bank/national_datasets/nhanes_2017_2018/DEMO_J.xpt: c0b46e0345ea19404928656277c8b0d10b0cca348a9b2fe4fc3c67e8b7ee73ec
+      literatures/psci_evidence_bank/national_datasets/nhanes_2017_2018/MCQ_J.xpt: 79c50c805a377fcd61d44fae8b86a16af0a5741f8b1aeebda918d7d743c68f98
+      literatures/psci_evidence_bank/national_datasets/nhanes_2021_2023/DEMO_L.xpt: ca4374a158b493b8b0163e1388da21d57a18d1b9cecff2aa4e2fa2bec494fe23
+      literatures/psci_evidence_bank/national_datasets/nhanes_2021_2023/MCQ_L.xpt: 0889bb3eaa5adedf1a11c4af2d4776fc4c4c3cfdeea24fcedb77c4636b478f61
+parameters:
+  basic.age:
+    field: 1_basic_info.age
+    kind: continuous
+    public:
+      dist: truncated_normal
+      mean: 67.0
+      sd: 11.1
+      source: LO2019
+      tier: 1
+      note: 'Lo 2019 Table 2 (Age, y), 13 cohorts, N=3,520: 67.0 years (SD 11.1). This is a cohort age anchor; the NRDO age
+        at stroke onset is distinct from current survivor age. Existing eligibility limits truncate this source distribution.'
+    tyb:
+      dist: truncated_normal
+      mean: 58.9
+      sd: 11.8
+      source: TYB_V1_AGG
+      tier: 3
+    bounds_from_population_mode: true
+  basic.male:
+    field: 1_basic_info.sex
+    kind: bernoulli
+    public:
+      p: 0.575
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      note: Table 5.1.4, p. 14; 6,133 male episodes. 2023, all recorded Singapore stroke episodes. Survivor eligibility can
+        shift the generated proportions.
+    tyb:
+      p: 0.57
+      source: TYB_V1_AGG
+      tier: 3
+  basic.education_years:
+    field: 1_basic_info.education_years
+    kind: continuous
+    tyb:
+      dist: truncated_normal
+      mean: 14.5
+      sd: 3.7
+      low: 6
+      high: 20
+      source: TYB_V1_AGG
+      tier: 3
+    public:
+      dist: truncated_normal
+      mean: 7.7
+      sd: 4.3
+      source: LO2019
+      tier: 2
+      expert_review_required: true
+      note: 'Lo 2019 Table 2, COAST, Singapore (N=326): measured education 7.7 years, SD 4.3; Tan 2017 Results first paragraph
+        reports the same moments in an overlapping local stroke/TIA sample. NNI Singapore (N=185): 9.3 (3.3); all studies
+        9.5 (4.4). Larger Singapore component selected without double-counting. A rounded truncated normal and existing 0–22
+        bounds are model assumptions.'
+  basic.language:
+    field: 1_basic_info.language
+    kind: categorical
+    prior:
+      probs:
+        English: 0.45
+        Mandarin: 0.2
+        English_and_Mandarin: 0.2
+        Malay: 0.08
+        Tamil: 0.07
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: Singapore setting; no stroke-cohort language distribution extracted
+  basic.married:
+    field: 1_basic_info.married
+    kind: bernoulli
+    tyb:
+      p: 0.63
+      source: TYB_V1_AGG
+      tier: 3
+    public:
+      p: 0.527
+      source: KOH2016SG
+      tier: 2
+      expert_review_required: true
+      note: Table I pp. 93–94, married 52.7%. Historical inpatient rehabilitation sample; transport to modern community cases
+        requires review.
+  basic.living_with_family:
+    field: 1_basic_info.living_with_family
+    kind: bernoulli
+    prior:
+      p: 0.85
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: forced true when married (consistency rule)
+    tyb:
+      p: 0.93
+      source: TYB_V1_AGG
+      tier: 3
+    anchor_nhanes_household:
+      source: NHANES_STROKE_2013_2023
+      tier: 2
+      expert_review_required: true
+      table:
+        household_size_gt_1: 605
+        living_alone_eq_1: 237
+      note: 'Pooled NHANES 2013–2014, 2017–2018 and 2021–2023 community stroke survivors (MCQ160F == 1, N=842): 605/842 (71.9%)
+        lived in multi-person households (DMDHHSIZ > 1), unconditional on marital status. Reference comparator only; DMDHHSIZ
+        > 1 does not distinguish non-family housemates or Singapore multi-generational co-residence.'
+  basic.living_with_helper:
+    field: 1_basic_info.living_with_helper
+    kind: bernoulli
+    prior:
+      p: 0.3
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    tyb:
+      p: 0.47
+      source: TYB_V1_AGG
+      tier: 3
+    anchor_cognitively_screened_rehab:
+      source: TAY2016
+      tier: 2
+      expert_review_required: true
+      table:
+        at_home_yes: 16
+        at_home_no: 84
+      note: Table 1 p. 561, Singapore. Reference-only counts among 100 selected rehab inpatients. Recruitment explicitly excluded
+        cognitive impairment, so the household rate cannot be used uncritically in PSCI.
+    anchor_instrumental_support:
+      source: TYAGI2021
+      tier: 2
+      expert_review_required: true
+      table:
+        family_dyads: 256
+        general_household_help: 208
+        patient_specific_help: 33
+      note: Tyagi 2021 Table 1 pp. 5–6. Both questions describe support in families that already had a family caregiver. Neither
+        item denotes selection of the helper as the primary caregiver in all stroke households.
+  basic.caregiver_role:
+    field: 1_basic_info.caregiver_role
+    kind: table
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      min_age_for_adult_child: 55
+      table:
+        married:
+          spouse: 0.72
+          adult_child: 0.16
+          domestic_helper: 0.1
+          none: 0.02
+        family_not_married:
+          adult_child: 0.5
+          other_family: 0.35
+          domestic_helper: 0.1
+          none: 0.05
+        helper_only:
+          domestic_helper: 0.9
+          other_family: 0.1
+        alone:
+          none: 0.65
+          other_family: 0.35
+    anchor_family_dyads:
+      source: TYAGI2021
+      tier: 2
+      expert_review_required: true
+      table:
+        family_dyads: 256
+        spouse: 155
+        adult_child: 74
+        sibling: 10
+        other: 17
+        co_residing: 227
+      note: Tyagi 2021 Table 1 pp. 5–6, survivor–family-caregiver dyads. No-caregiver households are structurally absent.
+        The separate co-residence marginal cannot be intersected with the role counts.
+  basic.hypertension:
+    field: 1_basic_info.hypertension
+    kind: bernoulli
+    public:
+      p: 0.814
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      note: Figure 5.4.1, pp. 47–48. 2023, all recorded Singapore stroke episodes. Survivor eligibility can shift the generated
+        proportions.
+    tyb:
+      p: 0.67
+      source: TYB_V1_AGG
+      tier: 3
+  basic.hyperlipidaemia:
+    field: 1_basic_info.hyperlipidaemia
+    kind: bernoulli
+    public:
+      p: 0.858
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      note: Figure 5.4.1, pp. 47–48. 2023, all recorded Singapore stroke episodes. Survivor eligibility can shift the generated
+        proportions.
+    tyb:
+      p: 0.47
+      source: TYB_V1_AGG
+      tier: 3
+  basic.diabetes:
+    field: 1_basic_info.diabetes
+    kind: bernoulli
+    public:
+      p: 0.475
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      note: Figure 5.4.1, pp. 47–48. 2023, all recorded Singapore stroke episodes. Survivor eligibility can shift the generated
+        proportions.
+    tyb:
+      p: 0.2
+      source: TYB_V1_AGG
+      tier: 3
+  stroke.phase:
+    field: 2_stroke_severity_course.phase
+    kind: categorical
+    note: acute (inpatient) phase is excluded by design; subacute < 6 months
+    prior:
+      probs:
+        subacute: 0.35
+        chronic_6_to_12m: 0.2
+        chronic_gt_1y: 0.45
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    tyb:
+      probs:
+        subacute: 0.0
+        chronic_6_to_12m: 0.0
+        chronic_gt_1y: 1.0
+      source: TYB_V1_AGG
+      tier: 3
+      note: all TYB survivors were at least 1 year post-stroke at visit 1
+  stroke.months_subacute:
+    field: 2_stroke_severity_course.time_since_stroke_months
+    kind: uniform_int
+    prior:
+      low: 1
+      high: 5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+  stroke.months_6_to_12:
+    field: 2_stroke_severity_course.time_since_stroke_months
+    kind: uniform_int
+    prior:
+      low: 6
+      high: 11
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+  stroke.years_gt_1y:
+    field: 2_stroke_severity_course.time_since_stroke_years
+    kind: continuous
+    prior:
+      dist: lognormal_iqr
+      median: 3.0
+      q1: 1.5
+      q3: 6.0
+      low: 1.0
+      high: 25.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: skewed time since stroke among chronic survivors; no pooled median/IQR extracted
+    tyb:
+      dist: binned_years
+      bins:
+        1-2: 0.19
+        3-5: 0.3
+        6-10: 0.26
+        11-20: 0.25
+      source: TYB_V1_AGG
+      tier: 3
+    public:
+      dist: lognormal_iqr
+      median: 7.0
+      q1: 3.0
+      q3: 15.0
+      low: 1.0
+      high: 25.0
+      source: NHANES_STROKE_2013_2023
+      tier: 2
+      expert_review_required: true
+      formula: 'Pooled NHANES 2013–2014 (MCQ_H/DEMO_H) and 2017–2018 (MCQ_J/DEMO_J) community stroke survivors (MCQ160F ==
+        1) with RIDAGEYR - age_at_stroke >= 1 year (N=413 unweighted: Q1=3.0, median=7.0, Q3=15.0; N=339 non-top-coded age
+        <80 survey-weighted WTINT2YR/2: Q1=3.00, median=7.00, Q3=15.00).'
+      note: US community-dwelling prevalent stroke survivor duration distribution, transported to chronic (>1 year) PSCI survivors
+        and truncated to [1.0, min(25.0, age - min_onset_age)]. Legacy Tier 4 prior is retained only as a documented fallback.
+  stroke.ischaemic:
+    field: 2_stroke_severity_course.subtype
+    kind: bernoulli
+    public:
+      p: 0.813
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      note: Table 5.1.8, pp. 22–23, 8,666 ischaemic and 1,998 haemorrhagic events. 2023, all recorded Singapore stroke episodes.
+        Survivor eligibility can shift the generated proportions.
+    tyb:
+      p: 0.27
+      source: TYB_V1_AGG
+      tier: 3
+      note: share among known subtypes
+  stroke.recurrent:
+    field: 2_stroke_severity_course.recurrence
+    kind: bernoulli
+    public:
+      p: 0.23
+      source: TSAO2023
+      tier: 2
+      expert_review_required: true
+      formula: round(185000/795000, 2) = 0.23; inputs are rounded approximate annual US stroke counts from Table 15-1.
+      note: 'Tsao et al. 2023 (AHA Heart Disease and Stroke Statistics), Chapter 15 / Table 15-1 (verified directly in local
+        PMC12135016 XML; also summarised on CDC Stroke Facts): ~185,000 of ~795,000 annual US strokes are recurrent attacks
+        (~610,000 first attacks). Fraction of index events occurring in people with prior stroke, not prospective recurrence
+        risk. Singapore caregiver dyads provide a selected comparison only (Tyagi 2021, Table 1 p. 6, 42/256).'
+  stroke.nihss_severity:
+    field: 2_stroke_severity_course.nihss_severity
+    kind: categorical
+    public:
+      probs:
+        mild: 0.4927332395686826
+        moderate: 0.35138302859821846
+        severe: 0.15588373183309892
+      source: MY_NSR2026
+      tier: 2
+      expert_review_required: true
+      note: Malaysia National Stroke Registry Report Table 2.12 p. 27 (8,532 recorded initial NIHSS). P(0–4)=(1124+3080)/8532,
+        P(5–15)=2998/8532, P(≥16)=(579+751)/8532. All-stroke hospital admissions; transfer to Singapore PSCI survivors is
+        a reviewable approximation. Registry overall median 5 [2,11], while AVERT Table 1 p. 49 reported 7 [4,12] in both
+        arms using different band cutoffs.
+  stroke.nihss_score:
+    field: 2_stroke_severity_course.nihss_score
+    kind: table
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        mild:
+          dist: truncated_normal
+          mean: 2.0
+          sd: 1.5
+          low: 0
+          high: 4
+        moderate:
+          dist: truncated_normal
+          mean: 8.0
+          sd: 3.0
+          low: 5
+          high: 15
+        severe:
+          dist: truncated_normal
+          mean: 19.0
+          sd: 4.0
+          low: 16
+          high: 42
+      note: The 21–42 band is supported by the Malaysia registry Table 2.12. Exact within-band integer frequencies are unknown.
+        The old truncated-normal shape is restricted separately to each empirical band. Only the upper support was extended
+        to accommodate the reported band.
+    empirical_subbands:
+      table:
+        mild:
+          0-0: 1124
+          1-4: 3080
+        moderate:
+          5-15: 2998
+        severe:
+          16-20: 579
+          21-42: 751
+      source: MY_NSR2026
+      tier: 2
+      expert_review_required: true
+      note: Table 2.12 p. 27, baseline NIHSS observed category counts in N=8,532. For each model severity category, P(subband|category)=subband
+        count/sum of counts within category. No per-integer distribution within non-singleton bins is identified; the within-bin
+        shape remains a separate Tier 4 prior.
+  stroke.hemisphere_archetype:
+    field: 2_stroke_severity_course.hemisphere_archetype
+    kind: categorical
+    prior:
+      probs:
+        left_hemisphere: 0.35
+        right_hemisphere: 0.35
+        subcortical_svd: 0.2
+        posterior_circulation: 0.1
+      svd_max_nihss: 10
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: TOAST/OCSP lacunar subcortical SVD is restricted to index NIHSS <= 10 (never severe NIHSS > 15)
+    anchor_ocsp_syndromes:
+      source: VENKETASUBRAMANIAN2024
+      tier: 2
+      expert_review_required: true
+      table:
+        LACI: 0.55
+        TACI: 0.267
+        PACI: 0.09
+        POCI: 0.092
+      note: Venketasubramanian 2024, §3 Results immediately after Table 1, N=891 ischaemic cases. Clinical syndromes, rounded
+        as published (99.9% total). LACI cannot identify imaging-defined small-vessel disease and TACI/PACI do not identify
+        laterality. Reference anchor, no imputation.
+  stroke.strategic_location:
+    field: 2_stroke_severity_course.strategic_location
+    kind: table
+    note: strategic infarct sites from WEAVER2021 (left frontotemporal, left thalamus, right parietal); occurrence rates by
+      archetype are priors. WEAVER2021 pooled ischaemic stroke cohorts only, so haemorrhagic strokes get none
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      applies_to_subtype:
+      - ischaemic
+      table:
+        left_hemisphere:
+          left_frontotemporal: 0.25
+          left_thalamus: 0.05
+          right_parietal: 0.0
+          none: 0.7
+        right_hemisphere:
+          left_frontotemporal: 0.0
+          left_thalamus: 0.0
+          right_parietal: 0.25
+          none: 0.75
+        subcortical_svd:
+          left_frontotemporal: 0.0
+          left_thalamus: 0.1
+          right_parietal: 0.0
+          none: 0.9
+        posterior_circulation:
+          left_frontotemporal: 0.0
+          left_thalamus: 0.15
+          right_parietal: 0.0
+          none: 0.85
+    anchor:
+      source: WEAVER2021
+      tier: 1
+      value: 'strategic locations: left frontotemporal, left thalamus, right parietal'
+      note: Weaver 2021 original Results/Figure 2. Strategic voxels are not phenotype incidence rates; anatomy labels inform
+        the rule only.
+  stroke.mrs_current:
+    field: 2_stroke_severity_course.mrs_current
+    kind: table
+    note: current mRS given index NIHSS band and recovery phase; rehab_eligible truncates to max_mrs
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        mild:
+          subacute:
+            '0': 0.15
+            '1': 0.4
+            '2': 0.3
+            '3': 0.12
+            '4': 0.03
+            '5': 0.0
+          chronic:
+            '0': 0.25
+            '1': 0.4
+            '2': 0.25
+            '3': 0.08
+            '4': 0.02
+            '5': 0.0
+        moderate:
+          subacute:
+            '0': 0.03
+            '1': 0.15
+            '2': 0.3
+            '3': 0.32
+            '4': 0.17
+            '5': 0.03
+          chronic:
+            '0': 0.05
+            '1': 0.22
+            '2': 0.33
+            '3': 0.27
+            '4': 0.11
+            '5': 0.02
+        severe:
+          subacute:
+            '0': 0.0
+            '1': 0.03
+            '2': 0.12
+            '3': 0.3
+            '4': 0.38
+            '5': 0.17
+          chronic:
+            '0': 0.0
+            '1': 0.06
+            '2': 0.2
+            '3': 0.34
+            '4': 0.3
+            '5': 0.1
+    mrs_le4_subacute_ischaemic:
+      table:
+        0-4:
+        - 26.8
+        - 32.1
+        - 23.7
+        - 9.0
+        - 3.4
+        5-10:
+        - 18.3
+        - 24.7
+        - 17.8
+        - 14.6
+        - 8.7
+        11-15:
+        - 7.2
+        - 14.5
+        - 12.3
+        - 16.5
+        - 19.4
+        16-21:
+        - 2.5
+        - 5.7
+        - 6.1
+        - 12.5
+        - 22.7
+        22-42:
+        - 0.3
+        - 2.2
+        - 2.9
+        - 7.0
+        - 16.3
+      source: WHITELEY2016
+      tier: 2
+      expert_review_required: true
+      note: Figure 4 p. 930, 9-trial IPD, control-arm labelled percentages for mRS 0,1,2,3,4 in order, using actual NIHSS
+        score band. Conditional on mRS ≤4 use P(j|band,≤4)=reported percentage[j]/sum(reported percentages for 0..4). Restrict
+        to ischaemic stroke at months 3–5 as an approximation of the 3–6 month follow-up; trial controls are not a PSCI-selected
+        contemporary care group. Exclude source mRS 5 and 6 because IST-3 reassigned 125 interval deaths to mRS 5. P(mRS 5)
+        and out-of-scope combinations remain Tier 4.
+    mrs5_first_ever_month3:
+      source: HAGBERG2023
+      tier: 2
+      expert_review_required: true
+      table:
+        0-3: 0.02
+        4-15: 0.103
+        16-42: 0.234
+      note: 'Fig. 2 p. 4, registry-linked first-ever stroke, 3-month survivors, Riksstroke/Väststroke: mRS 5 within admission
+        NIHSS ≤3 / 4–15 / >15 = 2%, 10.3%, 23.4% (divide printed percentage by 100). Index using the integer score, not the
+        simulator severity label. Use at month 3 for first-ever only. Hospital follow-up excluded permanent institution residents
+        and deaths, Swedish case mix 90.8% IS; only 39% of screened first-ever admissions complete. For use as an all-stroke
+        community-survivor anchor, not an ICH-specific rate or chronic estimate. Eligibility removes category 5 in rehab mode.'
+  stroke.residual_signs:
+    field: 2_stroke_severity_course.residual_physical_signs
+    kind: table
+    note: contralateral hemiparesis for hemispheric lesions; right hemisphere adds spatial neglect; posterior circulation
+      adds ataxia / visual field loss
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      p_hemiparesis_by_severity:
+        mild: 0.4
+        moderate: 0.78
+        severe: 0.95
+      hemiparesis_multiplier_posterior: 0.35
+      p_ataxia_posterior: 0.65
+      p_visual_field_loss_posterior: 0.45
+      p_neglect_right_by_severity:
+        mild: 0.15
+        moderate: 0.4
+        severe: 0.65
+      p_dysarthria:
+        subcortical_svd: 0.28
+        posterior_circulation: 0.35
+        left_hemisphere: 0.15
+        right_hemisphere: 0.12
+  cognition.major_vci:
+    field: 3_cognition.overall_vci
+    kind: bernoulli
+    public:
+      p: 0.241
+      source: GODEFROY2018
+      tier: 2
+      expert_review_required: true
+      note: 'Results, first paragraph immediately before Table 1, 6 months: investigators report 24.1% major among 170 patients
+        with NCD (41 major, 129 mild; mRS ≥1 subset n=320 of 404). Use reported conditional proportion as mode target. Transfer
+        to all nonacute poststroke cases and mRS 0 requires review. Nor-COAST Fig. 4 / Model B yielded 48% at 3 months under
+        a different IADL definition. This is not major prevalence among all strokes.'
+    tyb:
+      p: 0.0
+      source: TYB_V1_AGG
+      tier: 3
+      note: Local screen-based proxy, not a clinical diagnosis of absence of major VCI. Zero below the historical MoCA threshold
+        in this aggregate. Retained for compatibility with the rehab blend.
+    effects:
+    - id: eff.major.recurrent
+      covariate: recurrent
+      or: 2.196078431372549
+      source: SCHELLHORN2021
+      tier: 2
+      expert_review_required: true
+      note: 'Table 1 p.6, previous clinical stroke among mild vs major NCD at three months: mild 7/63, major 14/65. Derived
+        crude OR = (14 / 7) / (51 / 56). Restricted to the impaired; Norwegian MRI sample, unadjusted. Transport to the joint
+        model requires review. Pendlebury 2009 Table 5 p.1014 distinguishes previous from incident recurrent stroke.'
+    - id: eff.major.age_per10y
+      covariate: age_centred_per10y
+      centre: 67
+      or: 1.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: direction supported qualitatively by ELHUSSEINI2023 (older age raises PSCI risk)
+    - id: eff.major.edu_per4y
+      covariate: edu_centred_per4y
+      centre: 10
+      or: 0.8
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: cognitive reserve; direction supported qualitatively by ELHUSSEINI2023
+    - id: eff.major.sev_moderate
+      covariate: severity_moderate
+      or: 2.4
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: geometric midpoint between 1 (mild) and the OXVASC-derived 5.9 (severe)
+    - id: eff.major.sev_severe
+      covariate: severity_severe
+      or: 5.9
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: 'Unchanged scenario coefficient. OXVASC Results, Figs. 1–2: (0.344/0.656)/(0.082/0.918) ≈5.9 uses all-stroke one-year
+        dementia incidence for NIHSS >10 vs <3. Neither denominator nor bands match major vs mild VCI at >15 vs 0–4. Filler
+        2024 p.e34 likewise reports per-point all-stroke RRs. No matching fitted clinical coefficient was found.'
+    - id: eff.major.strategic
+      covariate: strategic_location
+      or: 3.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: strategic infarct (WEAVER2021); the published voxel-wise ORs > 20 are not patient-level ORs, so the size is a
+        prior
+    - id: eff.major.diabetes
+      covariate: diabetes
+      or: 1.7306122448979593
+      source: SCHELLHORN2021
+      tier: 2
+      expert_review_required: true
+      note: Table 1 p.6, DM in 10/63 mild and 16/65 major NCD after stroke. Derived unadjusted odds ratio for major vs mild
+        with vs without DM = (16 / 10) / (49 / 53). Small cells, not an adjusted or causal estimate. Filler 2024 p.e34 reports
+        different all-stroke outcomes.
+  cognition.major_vci_pathway:
+    field: 3_cognition.major_vci_pathway
+    kind: rule
+    note: after a mild index stroke, major VCI is allowed only through at least one pathway; otherwise P(major) = 0
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      applies_to_nihss_severity:
+      - mild
+      pathways:
+        recurrent_stroke: recurrence == recurrent (PENDLEBURY2009; previous stroke in PENDLEBURY2019)
+        small_vessel_disease: hemisphere_archetype == subcortical_svd (leucoaraiosis in PENDLEBURY2019)
+        strategic_infarct: strategic_location != none (WEAVER2021)
+        low_cognitive_reserve: age >= 75 or education_years <= 6 (age and low education in PENDLEBURY2019; thresholds are
+          priors)
+      low_reserve_age: 75
+      low_reserve_education_max: 6
+    anchor:
+      source: PENDLEBURY2019
+      tier: 2
+      value: minor stroke still carries 8.2% 1-year dementia; 5-year risk rises with age, previous stroke, low education,
+        leucoaraiosis, dysphasia, diabetes
+  cognition.domain_impaired:
+    field: 3_cognition.domains
+    kind: bernoulli
+    public:
+      p_by_domain:
+        attention: 0.32
+        memory: 0.3
+        verbal_language: 0.34
+        visuospatial: 0.34
+        executive: 0.35
+      source: LO2019
+      tier: 2
+      expert_review_required: true
+      formula: p_seed(domain) = published domain-specific percentage / 100; attention uses attention/processing speed, visuospatial
+        uses perceptual-motor.
+      note: 'Table 4 p. e2264, <6.68th normative percentile at 2–6 months: 907/2841, 873/2903, 1044/3086, 871/2577, 977/2825
+        respectively. Direct published rates in unselected patients; transported starting probabilities before model effects
+        and VCI-specific rejection sampling, not final VCI cohort marginals.'
+    effects:
+    - id: eff.dom.major
+      covariate: major_vci
+      or: 3.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.left.verbal_language
+      covariate: archetype=left_hemisphere&domain=verbal_language
+      or: 4.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.right.visuospatial
+      covariate: archetype=right_hemisphere&domain=visuospatial
+      or: 4.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.right.attention
+      covariate: archetype=right_hemisphere&domain=attention
+      or: 2.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.svd.executive
+      covariate: archetype=subcortical_svd&domain=executive
+      or: 3.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: executive / attention-processing speed profile of small-vessel disease described qualitatively in ELHUSSEINI2023
+    - id: eff.dom.svd.attention
+      covariate: archetype=subcortical_svd&domain=attention
+      or: 2.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.svd.verbal_language
+      covariate: archetype=subcortical_svd&domain=verbal_language
+      or: 0.3
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: subcortical SVD spares primary cortical language relative to executive/attention
+    - id: eff.dom.right.verbal_language
+      covariate: archetype=right_hemisphere&domain=verbal_language
+      or: 0.3
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: right-hemisphere stroke rarely impairs primary lexical/syntactic language
+    - id: eff.dom.post.visuospatial
+      covariate: archetype=posterior_circulation&domain=visuospatial
+      or: 1.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.post.memory
+      covariate: archetype=posterior_circulation&domain=memory
+      or: 1.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dom.post.verbal_language
+      covariate: archetype=posterior_circulation&domain=verbal_language
+      or: 0.4
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+  cognition.domain_constraints:
+    field: 3_cognition.domains
+    kind: rule
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: 'VICCCS Box 1 p. 287 (SKROBOT2018) permits at least one impaired domain for BOTH levels; mild: IADL/ADL effects
+        mild to absent, respectively; major: clinically significant deficit and severe IADL/ADL disruption independent of
+        motor/sensory sequelae. The stricter two-domain and minimum-severity coding for major VCI and mild ceiling below are
+        project-specific criteria, retained without upgrading their evidence level.'
+      mild_vci:
+        min_impaired: 1
+        max_level: moderate
+      major_vci:
+        min_impaired: 2
+        min_moderate_plus: 1
+  cognition.domain_level:
+    field: 3_cognition.domains
+    kind: table
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        mild_vci:
+          mild: 0.7
+          moderate: 0.3
+          severe: 0.0
+        major_vci:
+          mild: 0.2
+          moderate: 0.45
+          severe: 0.35
+  cognition.moca_synthesis:
+    field: 3_cognition.moca_total
+    kind: rule
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: MoCA = ceiling - sum(domain penalties) + reserve adjustment + bounded noise, then clipped to the VCI band. TYB
+        mild-range anchor (22.8 +/- 2.2, Tier 3) is used as a calibration target in diagnostics, not as a sampling input.
+      ceiling: 29
+      penalty:
+        none: 0.0
+        mild: 2.5
+        moderate: 4.0
+        severe: 6.0
+      reserve_per_year: 0.25
+      reserve_centre: 12
+      reserve_cap: 1.5
+      noise:
+        mean: 0.0
+        sd: 1.0
+        low: -2.0
+        high: 2.0
+      band:
+        mild_vci:
+        - 18
+        - 25
+        major_vci:
+        - 8
+        - 17
+    calibration_target_tyb:
+      mean: 22.8
+      sd: 2.2
+      source: TYB_V1_AGG
+      tier: 3
+      note: TYB survivors with MoCA < 26
+    reserve_age50_plus:
+      source: LIEW2025
+      tier: 2
+      expert_review_required: true
+      min_age: 50
+      reserve_per_year: 0.338343416346206
+      note: Liew, local author calculator Regression!E9 (education coefficient of raw MoCA total); normative subsample aged
+        ≥50, 11,371 cognitively normal US participants. Direct coefficient, transported to nonacute stroke. Model applies
+        reserve_per_year × (education_years minus existing prior centre) and existing prior cap. Under age 50 retain prior
+        slope. Not the +1 scoring adjustment for low education in Dong 2016 and not a Chinese or Singapore-specific coefficient.
+  cognition.trajectory:
+    field: 3_cognition.trajectory
+    kind: table
+    note: Recent measured cognitive performance change. Different assessment windows and instruments across the three cohorts
+      preclude interpreting the rows as one longitudinal transition model. A single case carries a descriptive trajectory
+      label.
+    effects:
+    - id: eff.traj.recurrent_declining
+      covariate: recurrent
+      or: 2.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: applied to P(declining)
+    public_by_phase:
+      subacute:
+        source: OBAID2020
+        tier: 2
+        expert_review_required: true
+        probs:
+          improving: 0.37
+          stable: 0.33
+          declining: 0.3
+        note: Table 4, total row; 708/614/569 of 1891 in a mixed first-stroke cohort. A change of at least 10% of the maximum
+          MMSE/AMT score over day 7 to month 3 is used as a proxy for recent subacute change in survivors with PSCI. No acute
+          cases are generated.
+        formula: p = the published percentage / 100 in the stated order; phase transfer is a modeling choice.
+      chronic_6_to_12m:
+        source: YOON2017
+        tier: 2
+        expert_review_required: true
+        probs:
+          improving: 0.361
+          stable: 0.53
+          declining: 0.109
+        note: Table 2 p. 5, all ages, impaired cognition at 3 months; improving/stable/declining = 321/472/97 of 890. Three-point
+          K-MMSE change from 3 to 12 months approximates direction during the later first year. Korean first-ever ischaemic
+          stroke survivors, not all stroke types; no observed recurrence-specific effect.
+        formula: p = the published percentage / 100 in the stated order; phase transfer is a modeling choice.
+      chronic_gt_1y:
+        source: KUSEC2023
+        tier: 2
+        expert_review_required: true
+        probs:
+          improving: 0.2
+          stable: 0.377
+          declining: 0.423
+        note: Table 4 p. 9, Montreal Cognitive Assessment row (anchor MCID 1.22 points). Change between two waves one year
+          apart, first at mean 4.57 years after stroke. Mixed cognitive status and attrition; not an estimate for year 1 exactly.
+          Thresholds differ across the three source studies. Table 1 includes first and recurrent strokes. The recurrent OR
+          is centred on the model recurrence mixture to preserve this row as a marginal. The two earlier cohorts enrolled
+          first-ever strokes; their rows are baseline probabilities for first events.
+        formula: p = the published percentage / 100 in the stated order; phase transfer is a modeling choice.
+        population_scope: mixed_recurrence
+  daily.need_assistance_level:
+    field: 4_daily_life_func.need_assistance_level
+    kind: table
+    note: physical BADL assistance follows the mRS descriptors; kept separate from cognitive IADLs (VICCCS)
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        '0':
+          independent: 1.0
+        '1':
+          independent: 1.0
+        '2':
+          independent: 1.0
+        '3':
+          minimal_assist: 0.55
+          moderate_assist: 0.45
+        '4':
+          moderate_assist: 0.5
+          dependent_physical: 0.5
+        '5':
+          dependent_physical: 1.0
+  daily.cognitive_iadls:
+    field: 4_daily_life_func.cognitive_iadls
+    kind: table
+    note: VICCCS Box 1 p. 287 operationalises independence due to cognition separately from motor/sensory disability. Munthe-Kaas
+      2020 Model B measures dependency in finances or medication. The project-specific four item probabilities, severity gradient,
+      and assigning tasks to others remain priors.
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      drivers:
+        money:
+        - executive
+        - attention
+        - memory
+        medication:
+        - memory
+        - executive
+        appointments:
+        - memory
+        - attention
+        shopping:
+        - executive
+        - memory
+        - visuospatial
+      high_complexity_items:
+      - money
+      - medication
+      table:
+        mild_vci:
+          driver_impaired:
+            independent: 0.48
+            needs_reminders: 0.46
+            done_by_others: 0.06
+          driver_intact:
+            independent: 0.88
+            needs_reminders: 0.11
+            done_by_others: 0.01
+        major_vci:
+          high_complexity_impaired:
+            independent: 0.0
+            needs_reminders: 0.35
+            done_by_others: 0.65
+          high_complexity_intact:
+            independent: 0.0
+            needs_reminders: 0.55
+            done_by_others: 0.45
+          driver_impaired:
+            independent: 0.15
+            needs_reminders: 0.4
+            done_by_others: 0.45
+          driver_intact:
+            independent: 0.35
+            needs_reminders: 0.45
+            done_by_others: 0.2
+      constraints:
+        mild_vci:
+          max_done_by_others: 1
+        major_vci:
+          min_done_by_others: 1
+          require_high_complexity_done_by_others: true
+          forbid_high_complexity_independent: true
+  daily.rtw_return_by_phase:
+    field: 4_daily_life_func.rtw_readiness
+    kind: table
+    public:
+      source: EDWARDS2018
+      tier: 2
+      note: 'Edwards et al., Results p245: median RTW frequencies across 18 fixed-time working-age cohorts were 41% (0-6 months),
+        53% (1 year), 56% (1.5 years) and 66% (2-4 years). Fraction returning only; applying a point/interval to the full
+        model phase and treating actual RTW as a readiness proxy require review. Not a pooled prevalence or an individual
+        conditional probability.'
+      table:
+        subacute: 0.41
+        chronic_6_to_12m: 0.53
+        chronic_gt_1y: 0.66
+      expert_review_required: true
+    effects:
+    - id: eff.rtw.mrs3
+      covariate: mrs_eq_3
+      or: 0.4
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: ADL independence and fewer deficits predict RTW (EDWARDS2018, qualitative)
+    - id: eff.rtw.exec_modplus
+      covariate: executive_moderate_plus
+      or: 0.6
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: better cognition predicts RTW (EDWARDS2018, qualitative)
+    young_sg_mrs_effect:
+      source: KWOK2025
+      tier: 2
+      note: 'Kwok et al., Table 2 p5: unadjusted OR 0.28 (95% CI 0.21-0.37) per 1-point higher 90-day current mRS for return
+        to work/education. 3-month working/studying Singapore survivors of ischaemic stroke aged 18-50 only. Table 3 does
+        not adjust the mRS estimate. Table 1 pp4-5 and Fig 1: 249/362 returned (reported 68.8%); 247/318 returned in mRS 0-2.
+        Not mRS=3 versus mRS 0-2. Transport to PSCI and readiness needs review. Do not count mRS twice or apply to all phases.
+        The generator does not record actual pre-stroke employment. Applying an estimate from previously working/studying
+        survivors to non-retired synthetic survivors is an explicit assumption.'
+      expert_review_required: true
+      or: 0.28
+      marginal_rtw: 0.688
+      source_rtw_n: 249
+      source_denominator: 362
+      source_mrs_ci:
+      - 0.21
+      - 0.37
+      predictor: mrs_current
+      min_age: 18
+      max_age: 50
+      months: 3
+      subtype: ischaemic
+      p_return_mrs_le2: 0.7767295597484277
+      formula: 'At age 18–50, ischaemic stroke, month 3 and current mRS 0–2: 247/318 returned to work/education (Kwok Table
+        1). The per-point OR is reference-only because the intercept is unavailable.'
+    anchor_reported_followups:
+      source: EDWARDS2018
+      tier: 1
+      table:
+        0_to_6m: 0.41
+        1y: 0.53
+        1.5y: 0.56
+        2_to_4y: 0.66
+      note: Edwards et al. Results p. 245. Medians across fixed-time studies of actual return, not pooled individual risks
+        or probabilities of readiness.
+  daily.rtw_rules:
+    field: 4_daily_life_func.rtw_readiness
+    kind: rule
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      statutory_retirement_age: 64
+      statutory_retirement_age_source: SG_RRA_2026
+      reemployment_age: 69
+      p_retired:
+        lt_55: 0.0
+        55_to_63: 0.15
+        64_to_68: 0.7
+        ge_69: 1.0
+      not_ready_if:
+        major_vci: true
+        mrs_min: 4
+      p_adjustments_given_return:
+        default: 0.45
+        cognitive_domain_impaired: 0.65
+  emotion.depression:
+    field: 5_emotion_associated.depression
+    kind: bernoulli
+    public_by_phase:
+      subacute:
+        source: HACKETT2014
+        tier: 2
+        note: Hackett & Pickles, Fig 2 p1022 (pooled subtotals); 2-5 months 36% (95% CI 29-43), n=18,254; nearest timing for
+          the model's 1-5 months. First-month subgroup was 28% (23-33); no acute admissions generated. Endpoint includes depression
+          on structured interviews or rating-scale symptom thresholds; not DSM major-only. The Tier 1 number refers to the
+          source interval; phase transport requires review.
+        p: 0.36
+        expert_review_required: true
+      chronic_6_to_12m:
+        source: HACKETT2014
+        tier: 2
+        note: 'Hackett & Pickles, Fig 2 p1022 (pooled subtotals); 6-9 months 31% (26-37), n=2,224; methods p1018 define the
+          window as >=6 months to <1 year. Figure also reports 1 year separately: 33% (26-39). Endpoint includes depression
+          on structured interviews or rating-scale symptom thresholds; not DSM major-only. The Tier 1 number refers to the
+          source interval; phase transport requires review.'
+        p: 0.31
+        expert_review_required: true
+      chronic_gt_1y:
+        source: HACKETT2014
+        tier: 2
+        note: 'Hackett & Pickles, Fig 2 p1022 (pooled subtotals); 2-4 years 25% (16-33), n=2,408. Five years: 23% (14-31);
+          no data >5 years. Use beyond source window is a transport assumption. Endpoint includes depression on structured
+          interviews or rating-scale symptom thresholds; not DSM major-only. The Tier 1 number refers to the source interval;
+          phase transport requires review.'
+        p: 0.25
+        expert_review_required: true
+    tyb:
+      p: 0.1
+      source: TYB_V1_AGG
+      tier: 3
+      note: DASS-21 depression above the normal range
+    effects:
+    - id: eff.dep.major
+      covariate: major_vci
+      or: 1.5
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: cognition -> mood cross-link (3 -> 5)
+    - id: eff.dep.impaired_domains
+      covariate: impaired_domains_centred
+      centre: 2
+      or: 1.1
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.dep.sev_severe
+      covariate: severity_severe
+      or: 1.4
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    anchor_pooled_native_windows:
+      source: HACKETT2014
+      tier: 1
+      table:
+        2_to_5_months: 0.36
+        6_to_9_months: 0.31
+        2_to_4_years: 0.25
+      note: Figure 2 p. 1022, pooled prevalences at reported times only. Reference, not a second input. Broader active phase
+        rows are Tier 2.
+  emotion.anxiety:
+    field: 5_emotion_associated.anxiety
+    kind: bernoulli
+    tyb_note: 'TYB anxiety above normal range affected fewer than 5 survivors: suppressed, not used'
+    effects:
+    - id: eff.anx.major
+      covariate: major_vci
+      or: 1.2
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    public_by_phase:
+      subacute:
+        p: 0.236
+        source: KNAPP2020
+        tier: 2
+        expert_review_required: true
+        note: 'Knapp et al. 2020 full-text Results p. 6: pooled rating-scale anxiety caseness 1–5 months after stroke was
+          23.6% (95% CI 18.9–28.2%, 24 studies; interview-based 21.4% in 8 studies). Direct interval match to model subacute
+          window (1–5 months); transport to PSCI survivors requires review.'
+      chronic_6_to_12m:
+        p: 0.215
+        source: KNAPP2020
+        tier: 2
+        expert_review_required: true
+        note: 'Knapp et al. 2020 full-text Results p. 6: pooled rating-scale anxiety caseness 6–12 months after stroke was
+          21.5% (95% CI 15.3–27.8%, 17 studies; interview-based 31.8% in 3 studies). Nearest window for model 6–11 months;
+          phase transport requires review.'
+      chronic_gt_1y:
+        p: 0.26
+        source: KNAPP2020
+        tier: 2
+        expert_review_required: true
+        note: 'Knapp et al. 2020 full-text Results p. 7: pooled rating-scale anxiety caseness 24 months–10 years after stroke
+          was 26.0% (95% CI 18.1–34.0%, 10 studies), with 12–24 months similarly 26.6% (95% CI 16.8–36.3%, 11 studies). Transport
+          across the open-ended >1 year chronic horizon requires review.'
+    anchor_pooled_native_windows:
+      source: KNAPP2020
+      tier: 1
+      table:
+        overall_rating_scale: 0.242
+        overall_interview: 0.187
+        acute_lt_1m_rating_scale: 0.255
+        1_to_5_months_rating_scale: 0.236
+        6_to_12_months_rating_scale: 0.215
+        12_to_24_months_rating_scale: 0.266
+        24m_to_10y_rating_scale: 0.26
+      note: Knapp et al. 2020 pp. 6–7, pooled random-effects prevalences at native review windows. Reference anchor, not a
+        second sampler input.
+  emotion.fatigue:
+    field: 5_emotion_associated.fatigue
+    kind: bernoulli
+    public:
+      p: 0.5
+      source: CUMMING2016
+      tier: 1
+      note: pooled 50%; Asian studies 35%
+    tyb:
+      p: 0.5
+      source: TYB_CORPUS_AGG
+      tier: 3
+      note: share of speakers who raised fatigue in conversation (not a prevalence instrument)
+    effects:
+    - source: OZKAN2024
+      tier: 2
+      note: SIGNAL Results p5 and Fig 3A p8. Adjusted OR 1.54 (95% CI 1.26-2.33) for PROMIS fatigue at 6 months after admission
+        NIHSS >5 compared with <=5. Adjusted clinical and demographic factors. Threshold is above 5, not >=5 and not a severe-only
+        effect. Transfer to PSCI, other phases or fatigue definitions needs review. Replaces both prior severity-band multipliers;
+        never apply twice.
+      id: eff.fat.nihss_gt5
+      covariate: nihss_gt5
+      expert_review_required: true
+      or: 1.54
+    - id: eff.fat.major
+      covariate: major_vci
+      or: 1.3
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+  emotion.sleep_disturbance:
+    field: 5_emotion_associated.sleep_disturbance
+    kind: bernoulli
+    public_by_phase:
+      subacute:
+        p: 0.426
+        source: HASAN2021
+        tier: 1
+        note: insomnia, subacute phase (42.6%)
+      chronic_6_to_12m:
+        p: 0.359
+        source: HASAN2021
+        tier: 1
+        note: insomnia, chronic phase (35.9%)
+      chronic_gt_1y:
+        p: 0.359
+        source: HASAN2021
+        tier: 1
+        note: insomnia, chronic phase (35.9%)
+  emotion.marked_given_present:
+    field: 5_emotion_associated
+    kind: bernoulli
+    prior:
+      p: 0.33
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: Fallback only for fatigue beyond the first year; no denominator-matched severe-among-symptomatic estimate selected
+        for this window.
+    mood_public:
+      source: SVE2026
+      tier: 2
+      note: 'Sve et al., Table 2 p6, observed HADS counts (3 months/1 year/3 years). P(marked|present) = N(HADS>=11)/N(HADS>=8).
+        Depression: (26+3)/(54+26+3), (29+2)/(73+29+2), (32+5)/(45+32+5). Anxiety: (30+4)/(52+30+4), (33+8)/(64+33+8), (33+5)/(53+33+5).
+        First-ever ischaemic strokes in Norway, available-case denominator per symptom/visit; no pooling of repeated visits.
+        Representative visits applied to wider model phases. HADS moderate/severe symptom burden is an explicit proxy for
+        marked, not major psychiatric diagnosis. All-stroke, PSCI, and cross-instrument transport require review.'
+      table:
+        depression:
+          subacute: 0.3493975903614458
+          chronic_6_to_12m: 0.2980769230769231
+          chronic_gt_1y: 0.45121951219512196
+        anxiety:
+          subacute: 0.3953488372093023
+          chronic_6_to_12m: 0.3904761904761905
+          chronic_gt_1y: 0.4175824175824176
+      expert_review_required: true
+    fatigue_public:
+      source: KIRCHBERGER2022
+      tier: 2
+      expert_review_required: true
+      table:
+        fatigue:
+          subacute: 0.17834394904458598
+          chronic_6_to_12m: 0.23129251700680273
+      formula: 'P(marked | present) = N(FAS > 35) / N(FAS >= 24): at 3 months 28/(129+28); at 12 months 34/(113+34).'
+      note: Table 3, row and column totals, N=505. Model mild/marked fatigue maps to FAS 24–35/>35 among symptomatic cases.
+        The 3- and 12-month estimates represent the nearby phase windows. No estimate is projected beyond the one-year assessment.
+        No change to overall fatigue prevalence.
+  emotion.copula:
+    field: 5_emotion_associated
+    kind: copula
+    public:
+      source: OZKAN2024
+      tier: 2
+      note: 'SIGNAL, Fig 1 p6: binary PROMIS margins (depression .316, anxiety .281, fatigue .570, sleep .537); Fig 4 p9 gives
+        kappa for DA=.27, DF=.13, DS=.15, AF=.01, AS=.01, FS=.72. For a pair with marginals p,q and kappa k, p11=p*q+k*(p+q-2*p*q)/2;
+        solve bivariate_normal_CDF(probit(p),probit(q);rho)=p11. Input proportions/coefficients were rounded. Feasible roots
+        and positive definiteness verified without projecting the matrix. Approximate six-month London all-stroke association
+        transported to both PSCI modes and all phases, as a working conditional copula. Cohort allowed >=2 completed scales:
+        pair-specific margins/denominators unavailable, so whole-cohort margins approximate pair margins. Cohort-level association
+        differs from conditional/residual association and model instruments differ. Not published latent correlations.'
+      variables:
+      - depression
+      - anxiety
+      - fatigue
+      - sleep_disturbance
+      corr:
+      - - 1.0
+        - 0.4349892
+        - 0.2453695
+        - 0.2717331
+      - - 0.4349892
+        - 1.0
+        - 0.0200523
+        - 0.0192784
+      - - 0.2453695
+        - 0.0200523
+        - 1.0
+        - 0.9083983
+      - - 0.2717331
+        - 0.0192784
+        - 0.9083983
+        - 1.0
+      expert_review_required: true
+  comm.aphasia:
+    field: 6_communication.aphasia
+    kind: table
+    note: only left-hemisphere lesions with verbal_language impairment produce aphasia; FLOWERS2016 (30% acute, 34% rehabilitation
+      settings, mixed stroke) is a calibration reference, not an input
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        mild:
+          none: 0.5
+          mild: 0.5
+          moderate: 0.0
+          severe: 0.0
+        moderate:
+          none: 0.15
+          mild: 0.45
+          moderate: 0.4
+          severe: 0.0
+        severe:
+          none: 0.0
+          mild: 0.15
+          moderate: 0.45
+          severe: 0.4
+    calibration_reference:
+      source: FLOWERS2016
+      tier: 1
+      value: 30% (acute) / 34% (rehabilitation) aphasia frequency, mixed stroke
+  comm.word_finding_or_repair:
+    field: 6_communication.word_finding_or_repair
+    kind: table
+    note: 'TYB: 75% of speakers had at least one repair episode (Tier 3 anchor); moderate+ aphasia forbids rare repair, non-aphasic
+      right-hemisphere forbids frequent repair'
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        intact:
+          rare: 0.6
+          occasional: 0.4
+          frequent: 0.0
+        language_mild:
+          rare: 0.2
+          occasional: 0.55
+          frequent: 0.25
+        language_moderate_plus_no_aphasia:
+          rare: 0.1
+          occasional: 0.6
+          frequent: 0.3
+        aphasia_moderate_plus:
+          rare: 0.0
+          occasional: 0.35
+          frequent: 0.65
+    anchor_tyb:
+      value: 75% of speakers with >= 1 REPAIR
+      source: TYB_CORPUS_AGG
+      tier: 3
+  comm.follow_up:
+    field: 6_communication.follow_up
+    kind: bernoulli
+    prior:
+      p: 0.1
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      note: P(needs_slower_or_repeated) with no attention or language problem; forced 1.0 when aphasia >= moderate or attention
+        >= moderate
+    effects:
+    - id: eff.fu.att_mild
+      covariate: attention_mild
+      or: 3.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.fu.att_modplus
+      covariate: attention_moderate_plus
+      or: 12.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.fu.language
+      covariate: aphasia_or_language_moderate_plus
+      or: 4.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+  comm.topic_maintenance:
+    field: 6_communication.topic_maintenance
+    kind: table
+    tyb:
+      probs:
+        stable: 0.6
+        occasional_drift: 0.35
+        frequent_drift: 0.05
+      source: TYB_CORPUS_AGG
+      tier: 3
+      note: 40% of speakers had at least one drift or topic loss across all survivors
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        executive_intact:
+          stable: 0.85
+          occasional_drift: 0.15
+          frequent_drift: 0.0
+        executive_mild:
+          stable: 0.4
+          occasional_drift: 0.45
+          frequent_drift: 0.15
+        executive_moderate_plus:
+          stable: 0.15
+          occasional_drift: 0.55
+          frequent_drift: 0.3
+  comm.conversational_stamina:
+    field: 6_communication.conversational_stamina
+    kind: table
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      table:
+        none:
+          full_session: 0.85
+          tires_second_half: 0.15
+          tires_quickly: 0.0
+        mild:
+          full_session: 0.2
+          tires_second_half: 0.7
+          tires_quickly: 0.1
+        marked:
+          full_session: 0.0
+          tires_second_half: 0.45
+          tires_quickly: 0.55
+  comm.turn_length:
+    field: 6_communication.turn_length
+    kind: rule
+    note: 'direction anchored to TYB: MoCA total vs median turn length Spearman 0.47, vs short-turn share -0.38 (n = 31, exploratory);
+      magnitudes are priors'
+    anchor_tyb:
+      source: TYB_CORPUS_AGG
+      tier: 3
+      value: patient turn median 11 words, 31% <= 5 words; short-turn share median 39% (MoCA < 26) vs 27% (MoCA >= 26)
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      p_short_at_ref: 0.45
+      moca_ref: 22
+      or_short_per_moca_point: 0.86
+      or_short_aphasia_mild: 1.5
+      or_short_aphasia_moderate_plus: 3.0
+      p_long_given_not_short_at_ref: 0.25
+      p_long_slope_per_moca_point: 0.03
+      p_long_bounds:
+      - 0.05
+      - 0.5
+  self.awareness:
+    field: 7_self_perception.awareness
+    kind: multinomial_logit
+    note: psychological distress increases complaints, anosognosia reduces them (ELHUSSEINI2023, qualitative); over_worried
+      requires depression or anxiety
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      forbid_over_worried_without_mood: true
+      base:
+        accurate: 0.65
+        over_worried: 0.1
+        underestimates: 0.25
+    effects:
+    - id: eff.aw.mood_overworried
+      covariate: depression_or_anxiety
+      target: over_worried
+      or: 4.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.aw.major_under
+      covariate: major_vci
+      target: underestimates
+      or: 3.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.aw.exec_under
+      covariate: executive_moderate_plus
+      target: underestimates
+      or: 2.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    - id: eff.aw.right_under
+      covariate: right_hemisphere
+      target: underestimates
+      or: 2.0
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+    anchor_adl_discrepancy:
+      source: DELLASALA2022
+      tier: 2
+      value: Among 80 postacute stroke patients, 39 overestimated, 9 underestimated their ADL abilities (48/80 misestimated).
+      note: Reference only. Analysis of Patient Self-Estimation pp1192-1193 and Fig 2, patient-informant ratings. Underestimating
+        ADL abilities does not establish worry or distress. Overestimating abilities is specific to ADL; this marginal is
+        not the conditional reference class probability in the generator.
+    anchor_clce_worry:
+      source: VANRIJSBERGEN2019
+      tier: 2
+      value: 'At 3 months, fully adjusted linear-model standardized beta for CLCE-worry: anxiety .27, stress .25, objective
+        cognitive impairment .33, depression -.09.'
+      note: Reference only. Table 3 p1679 and Results p1680; worry about objectively genuine deficits is possible. No odds
+        ratios for categorical appraisal accuracy.
+  basic.ethnicity:
+    field: 1_basic_info.ethnicity
+    kind: categorical
+    public:
+      probs:
+        chinese: 0.7530007501875469
+        malay: 0.13934733683420855
+        indian: 0.06986121530382595
+        other_or_unspecified: 0.0377906976744186
+      source: NRDO2023
+      tier: 2
+      expert_review_required: true
+      formula: Published category count / 10664. Residual = (10664 − 8030 − 1486 − 745)/10664.
+      note: Table 5.1.6, p. 18 and total Table 5.1.1. Residual covers all cases outside the three published groups. No language,
+        cognition or behavioural inference.
+validation:
+  gate1_max_local_redraws: 50
+  gate1_max_full_restarts: 5000
+  conditional_max_restarts: 200000
+  gate2_max_redraws_per_profile: 500
+  gate2_rule: same sex AND |age difference| <= 1 year AND (same education_years OR same moca_total) -> Too Close
+  gate2_columns:
+    visit: visit
+    role: role
+    age: age_at_v1
+    sex: gender
+    education: years_edu
+    moca: moca_total
+  gate2_sex_coding:
+    '0': male
+    '1': female
+  simulator_reference_year: 2026
+evidence_gaps:
+  stroke.mrs_current: Whiteley Fig. 4 identifies only the subset used. AVERT, EFFECTS and FOCUS give arm-level marginal mRS
+    only; remaining ICH, chronic, early-subacute, and mRS 5 probabilities by severity remain expert priors.
+  stroke.nihss_score: Malaysia registry Table 2.12 reports grouped frequencies, not histograms by integer. Retain explicit
+    within-bin Tier 4 shape even when adjacent subgroup masses are empirical.
+  daily.need_assistance_level: EFFECTS Table 2 and FOCUS Table 2 report SIS daily activity scores, not person-assistance levels
+    conditional on each mRS category.
+  emotion.marked_given_present: 'RCT new diagnoses after randomisation are incident events, not a cross-sectional major/minor
+    depression split. Hackett p1022: DSM-major depression 13% within six weeks in 9 studies; cohort and diagnostic definitions
+    differ from Fig 2 any-depression denominator. 13/31 is not P(marked|depression), and cannot apply to fatigue/anxiety.'
+  eff.dom.major: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical ischaemic lesions,
+    not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main report describes
+    directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores in selected lacunar
+    survivors. No compatible conditional OR.
+  eff.dom.left.verbal_language: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.dom.right.visuospatial: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.dom.right.attention: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical ischaemic
+    lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main report describes
+    directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores in selected lacunar
+    survivors. No compatible conditional OR.
+  eff.dom.svd.executive: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical ischaemic
+    lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main report describes
+    directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores in selected lacunar
+    survivors. No compatible conditional OR.
+  eff.dom.svd.attention: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical ischaemic
+    lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main report describes
+    directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores in selected lacunar
+    survivors. No compatible conditional OR.
+  eff.dom.svd.verbal_language: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.dom.right.verbal_language: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.dom.post.visuospatial: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.dom.post.memory: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical ischaemic
+    lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main report describes
+    directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores in selected lacunar
+    survivors. No compatible conditional OR.
+  eff.dom.post.verbal_language: Weaver 2021 Fig 3 pp.454–455 estimates voxel-wise associations in cortical/large subcortical
+    ischaemic lesions, not whole-archetype conditional ORs among PSCI cases. Lo 2019 Table 4 gives marginal rates; the main
+    report describes directions by side without effect magnitudes (subtype T13 not verified). SPS3 Table 2 has test z-scores
+    in selected lacunar survivors. No compatible conditional OR.
+  eff.traj.recurrent_declining: Lo 2023 models latent performance levels; first-stroke KOSCO and SLSR cohorts cannot estimate
+    the applied recurrent/first stroke odds ratio for individual categorical decline.
+  comm.aphasia: RELEASE 2022 divides distributions at the median among people with aphasia, in therapy trials. No mild/moderate/severe/none
+    frequencies conditional on language domain severity among all strokes.
+  comm.word_finding_or_repair: RELEASE outcomes are change in scale scores rather than a probability of spontaneous conversational
+    repair. Alyahya measures coherence.
+  comm.follow_up: Auditory comprehension test change in RELEASE is distinct from requests for repetition or need for slower
+    instructions.
+  daily.cognitive_iadls: VICCCS Box 1, p. 287 defines severity using function independent of physical deficit, but has no
+    four-task response tables or comparative money/medication/appointment/shopping probabilities.
+  self.awareness: Barrett Table 6-1 tabulates spatial neglect, not the model’s accurate/underestimates/over-worried phenotype.
+    Toglia and Leung describe awareness levels without an empirical three-way cross-tab. van Rijsbergen Tables 2-3 pp1678-1679
+    describe continuous complaint/worry scores, not patient-informant discrepancy or aware/underestimating/over-worried classes.
+    No class base rates or multinomial OR.
+  eff.major.age_per10y: Filler Results p.e34 reports RRs per year in all stroke survivors; Pendlebury 2009 p.1013 gives mean
+    age difference, not an OR. Nor-COAST Table 1 has age mean/SD by severity, without joint covariance or age-band case counts.
+    An OR per decade among impaired is not identified.
+  eff.major.edu_per4y: Filler p.e34 reports all-stroke RR per education year. Nor-COAST Table 1 reports group means; Sarfo
+    2017 Table 2 reports categorical schooling, not years. No directly identifiable joint OR per 4 years among impaired.
+  eff.major.sev_moderate: Filler p.e34 gives all-stroke RR per point. Nor-COAST Table 1 and Wang et al. Table 1 provide means/quartiles
+    rather than numbers grouped by NIHSS 0–4/5–15/>15 in mild and major NCD.
+  eff.major.sev_severe: Even the v1.1 OXVASC-derived magnitude compared different NIHSS cutoffs and all at-risk survivors.
+    Preserve direction/rules and mark transferred magnitude as a prior.
+  cognition.moca_synthesis: The Liew education slope applies only at age ≥50. Domain test scores overlap in MoCA items. No
+    source yields integer MoCA deductions for each model domain/severity grade, or hard diagnostic bands. The 0.25 fallback
+    below age 50, artificial bands, noise, cap and centre remain prior.
+  eff.rtw.mrs3: No newly read cohort directly reports the same-visit mRS=3 vs 0-2 adjusted odds of the model's readiness across
+    all phases. Kwok Table 2 is a continuous current-mRS effect in young ischaemic stroke at 90 days only. Tanaka 2014 Table
+    1 p449 concerns discharge mRS and later 18-month work, not a concurrent contrast. Retain the general prior outside any
+    matched subgroup.
+  eff.rtw.exec_modplus: Edwards Table 3 pp250-252 reports global MoCA, deficit count, or attention/memory estimates under
+    a combined OR/HR/RR heading. Neither a global test nor the number of objective deficits is an estimate for moderate/severe
+    executive impairment. Tanaka uses Cox HR.
+  eff.aw.mood_overworried: 'Van Rijsbergen Table 3 p1679: worry increased with anxiety (standardised beta .27), stress (.25)
+    and objective impairment (.33), whereas adjusted depression beta was -.09 (p=.44). Worry can accompany genuine impairment.
+    No categorical contrast or OR.'
+  eff.dep.major: Hackett p1022, study-inclusion subgroup prevalence (history of depression, aphasia, first-ever stroke) is
+    not patient-level VCI effect.
+  eff.dep.impaired_domains: No paired PSCI domain-count effect on depression in Hackett or van Rijsbergen.
+  eff.dep.sev_severe: HADS/DSM studies did not provide the requested specific severe vs mild adjusted OR on depression in
+    this extraction.
+  eff.fat.major: Usman Fig 3E assesses stroke severity vs fatigue using a continuous correlation. It does not estimate major
+    vs mild VCI odds of fatigue.
+  daily.rtw_rules: RTW and return with workplace adjustments are distinct outcomes. None of the reviewed RTW sources supplies
+    all simulated conditional retirement/adjustment rules.

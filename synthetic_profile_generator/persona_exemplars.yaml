@@ -1,65 +1,589 @@
+# Stage 2 Style & Behavioral Exemplar Bank for synthetic_profile_generator
+# Strictly decoupled from evidence_bank.yaml (Stage 1). Contains zero Tier 1-4
+# epidemiological parameters and zero real participant records.
+#
+# Distilled from Category A static personal habits and coping mechanisms only:
+#   - Included: daily routines, sleep/caffeine/nap patterns, pacing patterns,
+#     imperfect strategies in use, concrete everyday mishaps, positive mindsets,
+#     and interpersonal response style (classroom wrappers stripped).
+#   - Excluded: session/homework progress (Category B), transient [Today] states
+#     (Category C), negative untried-strategy lists, and character names.
+
+meta:
+  name: PSCI Stage 2 Persona & Habit Exemplar Bank
+  version: '1.0.0'
+  stage: stage2_persona
+  notice: >-
+    Authoring-exemplar bank for narrative and habit instantiation of Stage 1
+    skeletons. Contains zero participant records and zero Tier 1-4
+    epidemiological parameters. Excluded: session/homework progress
+    (Category B), transient [Today] states (Category C), and negative
+    untried-strategy enumerations.
+
 occupations:
-- worked in a shop and arranged deliveries
-- kept appointment books for an office
-- prepared food in a small kitchen
-- helped customers at a service counter
-- looked after the home and organized household errands
-- repaired household equipment in a workshop
-activities:
-- following a favourite radio programme
-- sorting pictures into a small album
-- looking through the window at the street
-- choosing music to play at home
-- listening to a short story
-- watering a small plant with a cup
-conversation_styles:
-- Prefers one question at a time and appreciates a pause.
-- Usually gives a short answer first, then offers detail if asked.
-- Likes to start with a concrete example.
-- Tends to think quietly before speaking.
-domain_scenes:
-  memory:
-  - complaint: I lost track of what I wanted.
-    episode: I forgot what I wanted to ask during a call.
-    goal: remember what I wanted to ask
-    habit: I keep a short reminder where I can see it.
-  - complaint: I forget the little things.
-    episode: I searched for a note I had just put down.
-    goal: find my everyday things more easily
-    habit: I set my notes in the same place.
-  attention:
-  - complaint: I lose my place easily.
-    episode: A conversation nearby made me lose track of a radio story.
-    goal: follow a short story to the end
-    habit: I turn the radio down when someone speaks.
-  - complaint: Two sounds pull me away.
-    episode: I missed part of a question when the television was on.
-    goal: listen to one thing at a time
-    habit: I ask for the television to be turned down.
-  executive:
-  - complaint: I mix up the order.
-    episode: I laid out some cards and was unsure which pile to start with.
-    goal: work through one small task in order
-    habit: I finish one small part before starting another.
-  - complaint: Getting started feels harder.
-    episode: I changed tasks twice while trying to organize a shelf.
-    goal: get started on an ordinary task
-    habit: I put only the pieces I need in front of me.
-  visuospatial:
-  - complaint: Things are hard to find.
-    episode: I looked for my cup on a table and passed over it at first.
-    goal: spot familiar objects on the table
-    habit: I usually keep my cup in one place.
-  - complaint: I miss things in front of me.
-    episode: I overlooked a picture while looking through a page.
-    goal: find a picture on a busy page
-    habit: I move my finger slowly across the page.
-  verbal_language:
-  - complaint: The word gets stuck.
-    episode: I knew what I wanted to say about a picture but could not find the word.
-    goal: find words in everyday conversation
-    habit: I pause and describe the thing another way.
-  - complaint: I know it, but cannot say it.
-    episode: I stopped in the middle of a sentence while naming an object.
-    goal: say what I mean at home
-    habit: I point to the object when a word is hard.
+  low:
+    - title: hawker stall cook
+      context: retail_trade
+      detail: cooked and served regular customers at a neighbourhood hawker stall
+    - title: neighbourhood hardware shop assistant
+      context: retail_trade
+      detail: handled counter service, fetching fittings from shelves, restocking, and taking phone orders at a family hardware shop
+    - title: delivery driver
+      context: transport_logistics
+      detail: drove a van delivering supplies to shops and offices around Singapore
+    - title: warehouse stock clerk
+      context: technical_hands_on
+      detail: tracked stock shelves, checked delivery orders, and packed cartons in an industrial warehouse
+    - title: bus captain
+      context: transport_logistics
+      detail: drove public bus routes on early and afternoon shifts
+    - title: neighbourhood alteration tailor
+      context: technical_hands_on
+      detail: ran a small alteration business from home and a neighbourhood shopping centre
+  mid:
+    - title: accounts executive
+      context: office_admin
+      detail: managed invoices, supplier payments, and monthly books at a small trading company
+    - title: clinic receptionist
+      context: office_admin
+      detail: greeted patients at the front counter, managed the appointment book, and prepared patient cards at a neighbourhood clinic
+    - title: school administrative officer
+      context: office_admin
+      detail: handled staff claims, hall bookings, and counter enquiries at a primary school office
+    - title: estate maintenance technician
+      context: technical_hands_on
+      detail: oversaw building repairs, contractor schedules, and tenant requests across commercial blocks
+    - title: retail floor supervisor
+      context: retail_trade
+      detail: supervised counter staff, daily till reconciliation, and stock ordering at a neighbourhood mini-mart
+    - title: property agent
+      context: retail_trade
+      detail: arranged flat viewings, followed up on buyer messages, and handled tenancy paperwork
+  high:
+    - title: secondary school teacher
+      context: teaching_service
+      detail: taught classes, prepared lesson plans, marked scripts, and coordinated parent meetings
+    - title: commercial sales manager
+      context: office_admin
+      detail: managed key client accounts, site visits, quotations, and quarterly trade exhibitions
+    - title: civil engineering project coordinator
+      context: office_admin
+      detail: reviewed drawings, chaired contractor meetings, and tracked project timelines
+    - title: bank relationship manager
+      context: office_admin
+      detail: advised retail and SME clients on accounts, documentation, and compliance reviews
+    - title: logistics operations planner
+      context: transport_logistics
+      detail: coordinated fleet schedules, vendor calls, and shipment exceptions across regional warehouses
+    - title: graphic designer
+      context: office_admin
+      detail: met clients, drafted branding layouts, and managed project deadlines at a design office
+
+household_roles:
+  married_with_family:
+    - managed most of the daily cooking, wet-market runs, and family routines before the stroke
+    - was the main breadwinner and handled household bills, repairs, and family errands before the stroke
+    - shared household decisions with their spouse and helped look after family schedules and weekend gatherings
+  unmarried_with_family:
+    - lived independently with extended family, contributing to bills, errands, and weekend meals
+    - helped look after household errands and stayed active with relatives and neighbours before the stroke
+  living_alone:
+    - ran their own flat independently, handling marketing, bills, cooking, and appointments without help
+
+interpersonal_styles:
+  polite_softening:
+    text: >-
+      Polite and slow to voice disagreement or complaints; tends to soften any
+      criticism or follow it with reassurance that everyone has been kind.
+  general_ok_concrete_honest:
+    text: >-
+      Rarely raises complaints unprompted and answers broad questions with a
+      brief "everything is fine", but answers honestly when asked one plain,
+      concrete question at a time.
+  plain_practical:
+    text: >-
+      Speaks plainly and practically without wanting to trouble others; opens
+      up more when the conversation touches a concrete everyday activity that
+      matters to them.
+  guarded_self_conscious:
+    text: >-
+      Slightly wary of being put on the spot about things they cannot recall
+      quickly, and prefers to talk around a lapse rather than admit feeling
+      stuck.
+
+positive_mindsets:
+  all_or_nothing:
+    text: >-
+      Pictures everyday tasks as all-or-nothing, holding onto the pre-stroke
+      standard of doing the whole job in one stretch.
+  mental_only_habit:
+    text: >-
+      Has always kept recipes, steps, and errands in mind without timers or
+      written lists, and feels that written aids do not fit their image of
+      themselves.
+  rest_as_laziness:
+    text: >-
+      Views stopping for a daytime break as slacking or laziness, preferring to
+      push through while energy lasts.
+  timetable_oriented:
+    text: >-
+      Has lived by a fixed daily timetable for decades and responds best to a
+      clear, written routine set out plainly.
+  passive_wait_for_family:
+    text: >-
+      Rarely asks to rearrange the day and waits for family members or a helper
+      to suggest or start an activity.
+  self_reliant_privacy:
+    text: >-
+      Values self-reliance and equates asking for adjustments or outside
+      services with admitting they can no longer manage.
+
+exemplars:
+  # ------------------------------------------------------------------ 1. sleep_and_circadian
+  - id: EX_SLEEP_01
+    bucket: sleep_and_circadian
+    tags:
+      sleep_disturbance: present
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Goes to bed between half past eleven and half past one depending on late
+      messages, scrolls on the phone in bed for up to an hour, wakes around
+      three or four and checks the phone again, then naps on the sofa from four
+      to half past five with a cup of coffee afterwards.
+    pattern: late_phone_and_afternoon_nap_caffeine
+
+  - id: EX_SLEEP_02
+    bucket: sleep_and_circadian
+    tags:
+      sleep_disturbance: present
+      awareness_in: [underestimates]
+      requires_caregiver: true
+    text: >-
+      Dozes in an armchair for an hour after breakfast and sleeps in bed from
+      two until five in the afternoon, watches television past midnight while
+      dozing, wakes two or three times to pass urine, drinks four or five cups
+      of strong tea through the evening, yet tells others they go to bed at ten
+      and sleep well.
+    pattern: fragmented_day_sleep_evening_tea_unaware
+
+  - id: EX_SLEEP_03
+    bucket: sleep_and_circadian
+    tags:
+      sleep_disturbance: present
+      mrs_max: 4
+    text: >-
+      Lies awake in bed after dozing in front of the television, wakes around
+      four in the morning to turn on the lights and make tea, then sleeps late
+      into the morning and feels groggy through the afternoon.
+    pattern: nocturnal_waking_and_late_rising
+
+  - id: EX_SLEEP_04
+    bucket: sleep_and_circadian
+    tags:
+      sleep_disturbance: present
+      awareness_in: [accurate, over_worried]
+    text: >-
+      Gets up early on weekdays despite broken sleep, catches up by sleeping
+      late at weekends, and wonders whether asking a doctor for sleeping
+      tablets is the only way to get a full night's rest.
+    pattern: irregular_sleep_schedule_medication_worry
+
+  - id: EX_SLEEP_05
+    bucket: sleep_and_circadian
+    tags:
+      sleep_disturbance: none
+    text: >-
+      Keeps regular night-time hours, goes to bed around half past ten, and
+      wakes around seven feeling reasonably rested without needing long daytime
+      sleeps.
+    pattern: settled_sleep_baseline
+
+  # ------------------------------------------------------------------ 2. fatigue_and_pacing
+  - id: EX_FATIGUE_01
+    bucket: fatigue_and_pacing
+    tags:
+      fatigue_in: [mild, marked]
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Works full days and pushes straight through without breaks, drinking four
+      or five cups of coffee and skipping lunch to finish early; around two in
+      the afternoon starts re-reading the same line, developing a dull headache
+      behind the eyes, slipping on figures, and snapping at people.
+    pattern: work_push_through_afternoon_wall
+
+  - id: EX_FATIGUE_02
+    bucket: fatigue_and_pacing
+    tags:
+      fatigue_in: [marked]
+      mrs_max: 3
+    text: >-
+      On two or three mornings a week when energy feels decent, gets up at half
+      past five and tries to finish all household chores in one stretch until
+      eleven, then sleeps until evening and can do very little for the next day
+      or two before repeating the cycle.
+    pattern: boom_and_bust_housework
+
+  - id: EX_FATIGUE_03
+    bucket: fatigue_and_pacing
+    tags:
+      fatigue_in: [mild, marked]
+      mrs_max: 2
+    text: >-
+      After a long standing commitment or full-day outing, feels completely
+      drained for the next two or three days and ends up cancelling plans,
+      dropping former hobbies altogether rather than scaling them down.
+    pattern: post_exertion_crash_and_hobby_drop
+
+  - id: EX_FATIGUE_04
+    bucket: fatigue_and_pacing
+    tags:
+      fatigue_in: [marked]
+      awareness_in: [underestimates]
+      requires_caregiver: true
+    text: >-
+      Misses early signs of tiring—going quiet, dragging the weaker foot, or
+      getting short with family—until hands begin to shake or dizziness forces
+      an abrupt stop.
+    pattern: missed_early_fatigue_warning_signs
+
+  - id: EX_FATIGUE_05
+    bucket: fatigue_and_pacing
+    tags:
+      fatigue_in: [mild, marked]
+    text: >-
+      Mornings are clearly the sharpest part of the day, whereas concentrating
+      into the afternoon brings slower replies and heavier tiredness, yet
+      demanding tasks are still scheduled in the afternoon out of old habit.
+    pattern: morning_best_afternoon_habit_mismatch
+
+  # ------------------------------------------------------------------ 3. memory_names_and_errands
+  - id: EX_MEM_01
+    bucket: memory_names_and_errands
+    tags:
+      domains_any: [memory, verbal_language]
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Saves new contacts in the phone with a short note on where they met and
+      reviews names before scheduled meetings, which helps on planned occasions
+      but fails during unexpected encounters in the corridor or lobby.
+    pattern: contact_note_fails_unexpected_meeting
+
+  - id: EX_MEM_02
+    bucket: memory_names_and_errands
+    tags:
+      domains_any: [memory]
+      mrs_max: 3
+    text: >-
+      Blanked on the name of a long-standing acquaintance during a conversation
+      and talked around it to hide the embarrassment, only for the name to come
+      back an hour later in the car park.
+    pattern: delayed_name_retrieval_embarrassment
+
+  - id: EX_MEM_03
+    bucket: memory_names_and_errands
+    tags:
+      domains_any: [memory]
+      vci_in: [major_vci]
+      requires_caregiver: true
+    text: >-
+      Misplaces everyday items such as a purse, glasses, or keys about once a
+      week; recently hid a purse in a kitchen container for safekeeping, forgot
+      putting it there, and felt deeply upset when family brought up the word
+      dementia.
+    pattern: misplacing_valuables_dementia_fear
+
+  - id: EX_MEM_04
+    bucket: memory_names_and_errands
+    tags:
+      domains_any: [memory]
+      requires_caregiver: true
+    text: >-
+      Mixes up younger relatives' names or forgets the name of a regular
+      visiting therapist despite being told many times, and sometimes asks the
+      same household question repeatedly without noticing.
+    pattern: family_and_therapist_names_repetition
+
+  - id: EX_MEM_05
+    bucket: memory_names_and_errands
+    tags:
+      domains_any: [memory, attention]
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Missed a client call that was agreed over the phone without being entered
+      into the phone calendar, and twice left an office access card or small
+      errand item behind at home.
+    pattern: unlogged_call_and_small_errands
+
+  # ------------------------------------------------------------------ 4. medication_and_money_iadl
+  - id: EX_IADL_01
+    bucket: medication_and_money_iadl
+    tags:
+      iadl_medication_in: [done_by_others]
+      requires_caregiver: true
+    text: >-
+      Took morning tablets a second time after forgetting the first dose; since
+      then a family member keeps the pillbox and hands out each dose on time,
+      which leaves the patient feeling watched and mildly resentful.
+    pattern: double_dose_pillbox_takeover
+
+  - id: EX_IADL_02
+    bucket: medication_and_money_iadl
+    tags:
+      iadl_medication_in: [needs_reminders]
+    text: >-
+      Relies on a daily phone alarm and a wall calendar near the dining table
+      to track tablets and clinic visits; when a reminder goes off while busy,
+      sometimes silences it and has to double-check whether the dose was taken.
+    pattern: phone_alarm_wall_calendar_slip
+
+  - id: EX_IADL_03
+    bucket: medication_and_money_iadl
+    tags:
+      iadl_money_in: [done_by_others, needs_reminders]
+      requires_caregiver: true
+    text: >-
+      Recently gave wrong change or misread a bill total when tired; family now
+      reviews household bills and bank alerts at the end of the week so nothing
+      is missed.
+    pattern: money_calculation_slip_family_check
+
+  - id: EX_IADL_04
+    bucket: medication_and_money_iadl
+    tags:
+      iadl_appointments_in: [needs_reminders, done_by_others]
+      requires_caregiver: true
+    text: >-
+      Keeps appointment cards on the dining table or fridge, while a family
+      member checks the dates each week and sends a reminder the evening before
+      clinic visits.
+    pattern: appointment_cards_family_backup
+
+  # ------------------------------------------------------------------ 5. household_tasks_and_cooking
+  - id: EX_HOME_01
+    bucket: household_tasks_and_cooking
+    tags:
+      mrs_max: 2
+      requires_caregiver: true
+      domains_any: [executive, attention, memory]
+    text: >-
+      Currently prepares simple breakfast, cooks rice, and reheats food, while
+      family handles marketing and dinner; about a month ago tried cooking a
+      full three-dish-and-soup dinner at five in the afternoon when tired, lost
+      track of the steps, nearly boiled the soup dry, and could not lift the
+      heavy wok steadily with the weaker hand.
+    pattern: stove_dinner_overload_mishap
+
+  - id: EX_HOME_02
+    bucket: household_tasks_and_cooking
+    tags:
+      mrs_max: 2
+      requires_caregiver: true
+    text: >-
+      Family discourages heavy cooking or mopping out of worry about safety,
+      while the patient quietly misses having their own place in running the
+      flat and wishes to put one home-cooked dish back on the Sunday table.
+    pattern: family_overprotection_role_loss
+
+  - id: EX_HOME_03
+    bucket: household_tasks_and_cooking
+    tags:
+      requires_caregiver: true
+    text: >-
+      Checks a short daily list written by a family member and pinned to the
+      refrigerator door, which helps keep track of simple household routines
+      without needing repeated verbal reminders.
+    pattern: fridge_list_visual_cue
+
+  # ------------------------------------------------------------------ 6. work_and_compensation
+  - id: EX_WORK_01
+    bucket: work_and_compensation
+    tags:
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+      domains_any: [executive, attention, memory]
+    text: >-
+      Writes a morning task list, covers the monitor in sticky notes that have
+      multiplied until they go unread, tackles the hardest figures early before
+      the counter opens, and triple-checks claims until seven in the evening;
+      mistakes still happen on afternoon numbers and corridor requests made
+      while busy.
+    pattern: overcompensation_sticky_notes_triple_check
+
+  - id: EX_WORK_02
+    bucket: work_and_compensation
+    tags:
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Only a senior manager knows about the stroke; colleagues assume full
+      recovery, and asking for quieter hours or changed duties feels like
+      admitting they can no longer hold the job.
+    pattern: workplace_non_disclosure_pride
+
+  - id: EX_WORK_03
+    bucket: work_and_compensation
+    tags:
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Handles routine restocking accurately, but struggles with unlogged phone
+      orders, rearranged shelves, or quick cash change; keeps a pencil tucked
+      behind an ear or in a shirt pocket yet rarely uses it to jot orders down.
+    pattern: shop_counter_unlogged_orders_unused_pencil
+
+  - id: EX_WORK_04
+    bucket: work_and_compensation
+    tags:
+      rtw_in: [ready_or_returned, ready_with_adjustments]
+      mrs_max: 2
+    text: >-
+      Recently handed an appointment slip or form to the wrong client at the
+      front desk, and struggles to sign forms neatly with the affected hand
+      without telling the supervisor.
+    pattern: front_desk_mixup_and_writing_strain
+
+  # ------------------------------------------------------------------ 7. mobility_neglect_and_home_rehab
+  - id: EX_MOB_01
+    bucket: mobility_neglect_and_home_rehab
+    tags:
+      mrs_max: 3
+      domains_any: [memory, visuospatial, attention]
+      requires_caregiver: true
+    text: >-
+      Wants to walk down to the neighbourhood coffee shop alone every morning
+      like before; currently escorted twice a week after taking a wrong turning
+      on the way home three months ago without a mobile phone, an incident they
+      remember only vaguely and play down.
+    pattern: kopitiam_wrong_turn_downplayed
+
+  - id: EX_MOB_02
+    bucket: mobility_neglect_and_home_rehab
+    tags:
+      mrs_max: 4
+      requires_physical_signs: true
+    text: >-
+      Outpatient or day rehabilitation ended with a printed home exercise sheet
+      meant for daily practice; after early gains slowed, now does the
+      exercises only once or twice a week when reminded.
+    pattern: home_exercise_adherence_drop
+
+  - id: EX_MOB_03
+    bucket: mobility_neglect_and_home_rehab
+    tags:
+      mrs_max: 4
+      requires_physical_signs: true
+      awareness_in: [underestimates]
+      requires_caregiver: true
+    text: >-
+      Remembers a recent stumble only vaguely as a minor slip unrelated to the
+      weaker side, feels family exaggerates warnings about bumping doorframes
+      or missing things on the left, and left a gift seated pedal exerciser
+      unopened in its box as something for old people.
+    pattern: fall_minimised_neglect_and_unopened_pedals
+
+  - id: EX_MOB_04
+    bucket: mobility_neglect_and_home_rehab
+    tags:
+      mrs_max: 3
+      requires_physical_signs: true
+    text: >-
+      Tried a favourite fine-motor craft or handwriting task early one morning
+      with the weaker hand, saw the lines shaking, and quietly put it away
+      before anyone else saw; half-believes a relative's remark that little
+      recovery happens later on.
+    pattern: shaky_hand_attempt_hidden_discouragement
+
+  - id: EX_MOB_05
+    bucket: mobility_neglect_and_home_rehab
+    tags:
+      mrs_min: 4
+      mrs_max: 5
+      requires_caregiver: true
+    text: >-
+      Spends most of the day seated by the window or television at home, going
+      out mainly in a wheelchair with family or a domestic helper for clinic
+      appointments and short fresh-air trips downstairs.
+    pattern: homebound_wheelchair_supported_routine
+
+  # ------------------------------------------------------------------ 8. social_activity_and_community_support
+  - id: EX_SOC_01
+    bucket: social_activity_and_community_support
+    tags:
+      mrs_max: 3
+      rtw_in: [not_ready, retired]
+    text: >-
+      Spends much of the day watching television or short phone videos and
+      resting in the afternoon; rarely replies to messages from former
+      teammates or colleagues out of embarrassment over a limp or slower pace,
+      and snaps when family suggests going out.
+    pattern: withdrawal_from_peers_tv_routine
+
+  - id: EX_SOC_02
+    bucket: social_activity_and_community_support
+    tags:
+      mrs_max: 5
+      requires_caregiver: true
+    text: >-
+      Follows a quiet routine structured by family or a helper, sitting by the
+      television without really following programmes; old pleasures such as
+      singing along to familiar songs or tinkering come alive only when someone
+      else starts them, while family assumes they prefer to rest.
+    pattern: passive_day_family_initiated_pleasure
+
+  - id: EX_SOC_03
+    bucket: social_activity_and_community_support
+    tags:
+      mrs_max: 3
+    text: >-
+      Misses the regular company of day rehabilitation and former community
+      groups, left a stroke support group leaflet pinned to the fridge for
+      months without calling, and worries about fees, bus transfers, or feeling
+      out of place in a day centre meant for much older people.
+    pattern: community_service_barriers_fridge_leaflet
+
+  - id: EX_SOC_04
+    bucket: social_activity_and_community_support
+    tags:
+      mrs_max: 4
+      requires_caregiver: true
+    text: >-
+      Refused a family suggestion to try a neighbourhood day centre, fearing it
+      will cost their adult children money, that the people there are
+      strangers, and that it might be a step toward a nursing home, while still
+      wishing for daytime company.
+    pattern: day_centre_stigma_and_cost_worry
+
+  - id: EX_SOC_05
+    bucket: social_activity_and_community_support
+    tags:
+      mrs_max: 2
+    text: >-
+      Finds calm in simple hands-on hobbies at home—tending plants, tinkering
+      with small items, crossword puzzles, or a quiet morning walk in the
+      neighbourhood park.
+    pattern: quiet_hands_on_hobby_and_park_walk
+
+  # ------------------------------------------------------------------ 9. communication_and_word_finding
+  - id: EX_COMM_01
+    bucket: communication_and_word_finding
+    tags:
+      domains_any: [verbal_language]
+    text: >-
+      Knows what they want to say in mind, but everyday nouns and names stall
+      mid-sentence; pauses, gestures, or talks around the word and feels
+      worried that listeners will lose patience.
+    pattern: word_finding_stall_listener_worry
+
+  - id: EX_COMM_02
+    bucket: communication_and_word_finding
+    tags:
+      domains_any: [attention, executive]
+    text: >-
+      Follows one-to-one talk smoothly when paced slowly, but when someone
+      gives several instructions at once or speaks quickly, catches only the
+      first part and tends to nod along rather than ask for a repeat.
+    pattern: multi_step_overload_silent_nodding

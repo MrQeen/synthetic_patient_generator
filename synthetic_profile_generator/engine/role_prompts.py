@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -196,28 +197,36 @@ class PromptAssets:
 
 
 def check_dictionary():
-    """Validate categorical dictionary entries, non-rendering values and their layout."""
+    """Compare every code to the generator's declared vocabulary, including list-valued physical signs."""
+    from .dag_sampler import FIELD_VALUES, NUMERIC_FIELDS
+    from .validators import ANY_FOCAL_SIGNS
+
     assets = PromptAssets.load()
-    rows = [item for section in assets.layout["sections"] for item in section["items"]]
-    fields = {item["fields"][0] for item in rows if item["format"] in {"dictionary", "dictionary_list"}}
-    entries = assets.dictionary["entries"]
-    sentinels = assets.dictionary.get("sentinels", {})
-    if set(entries) != fields or not set(sentinels) <= fields:
-        raise ValueError("Dictionary fields disagree with profile_layout.json")
+    fields = {**FIELD_VALUES, "2_stroke_severity_course.residual_physical_signs": ANY_FOCAL_SIGNS | {"none_significant"}}
+    items = [it for s in assets.layout["sections"] for it in s["items"]]
+    mapped = {p for it in items for p in it["fields"]} | set(assets.layout["hidden_fields"])
+    paths = {it["fields"][0] for it in items if it["format"] in ("dictionary", "dictionary_list")}
+    entries, sentinels = assets.dictionary["entries"], assets.dictionary["sentinels"]
+    if unmapped := ((set(fields) | NUMERIC_FIELDS) - mapped):
+        raise ValueError(f"unmapped generator fields: {sorted(unmapped)}")
+    if set(entries) != paths or not set(sentinels) <= paths:
+        raise ValueError("dictionary fields disagree with profile_layout.json")
     count = 0
-    for path, options in entries.items():
-        if not options or set(options).intersection(sentinels.get(path, ())):
-            raise ValueError(f"Invalid rendering options for {path}")
-        for value in options:
-            if not assets.phrase(path, value).strip():
-                raise ValueError(f"Missing phrase for {path} = {value}")
+    for path in sorted(paths):
+        omitted = set(sentinels.get(path, ()))
+        if (set(entries[path]) | omitted) != fields[path] or set(entries[path]) & omitted:
+            raise ValueError(f"dictionary vocabulary disagrees with generator for {path}")
+        for value in entries[path]:
+            assets.phrase(path, value)
             count += 1
-    return len(fields), count
+    return len(paths), count
 
 
 def write_role_prompts(directory, profiles, scenario=DEFAULT_SCENARIO):
     """Export one cohort/scenario. Identical reruns are safe. Never merge or overwrite different cohorts."""
     root = Path(directory).resolve()
+    if any(p.casefold() == "patient_simulator" for p in root.parts):
+        raise ValueError("refusing to write inside patient_simulator/")
     if not profiles:
         raise ValueError("no synthetic profiles to render")
     assets = PromptAssets.load(scenario)
@@ -240,10 +249,14 @@ def write_role_prompts(directory, profiles, scenario=DEFAULT_SCENARIO):
     # Check every destination first. Unrelated files may coexist, and a run interrupted
     # before writing its manifest can resume without replacing any existing data.
     pending = []
+    upgrade_manifest = False
     for rel, data in files.items():
         dst = root / rel
         if dst.exists():
             if not dst.is_file() or dst.read_bytes() != data:
+                if rel == "manifest.json" and dst.is_file() and _same_legacy_manifest(dst, manifest):
+                    upgrade_manifest = True
+                    continue
                 raise ValueError(f"existing file differs: {dst}. Choose a fresh output directory.")
         else:
             pending.append((dst, data))
@@ -251,4 +264,31 @@ def write_role_prompts(directory, profiles, scenario=DEFAULT_SCENARIO):
         dst.parent.mkdir(exist_ok=True, parents=True)
         with dst.open("xb") as fh:
             fh.write(data)
+    if upgrade_manifest:
+        with tempfile.NamedTemporaryFile(dir=root, delete=False) as fh:
+            temp = Path(fh.name)
+        try:
+            temp.write_bytes(files["manifest.json"])
+            temp.replace(root / "manifest.json")
+        finally:
+            temp.unlink(missing_ok=True)
     return manifest
+
+
+def _same_legacy_manifest(path, fresh):
+    """Only upgrade an unextended v1 manifest that describes the exact same cases and prompt bytes."""
+    try:
+        old = _json(path)
+        if set(old) != {"version", "instances", "dictionary_version", "dictionary_sha256", "scenario_sha256"}:
+            return False
+        if old["version"] != "synthetic-role-prompts/1.0.0":
+            return False
+        converted = []
+        for original in old["instances"]:
+            e = dict(original)
+            e["profile_id"] = e.pop("source_profile_id")
+            e.pop("profile_content_sha256")
+            converted.append(e)
+        return converted == fresh["instances"]
+    except (ValueError, TypeError, KeyError):
+        return False

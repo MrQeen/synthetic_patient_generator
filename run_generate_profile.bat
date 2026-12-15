@@ -7,27 +7,32 @@ set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"
 
 set "GEN_SCRIPT=%ROOT_DIR%\synthetic_profile_generator\synthetic.py"
-set "BUNDLE_SCRIPT=%ROOT_DIR%\profile_translator\tools\generate_one_bundle.py"
+set "PROFILE_SCRIPT=%ROOT_DIR%\profile_translator\tools\generate_profiles.py"
 set "OUT_DIR=%ROOT_DIR%\output"
 
 if not exist "%GEN_SCRIPT%" (
     echo [ERROR] Generator script not found: "%GEN_SCRIPT%"
-    if not "%NO_PAUSE%"=="1" pause
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
     exit /b 1
 )
-if not exist "%BUNDLE_SCRIPT%" (
-    echo [ERROR] Bundle translator script not found: "%BUNDLE_SCRIPT%"
-    if not "%NO_PAUSE%"=="1" pause
+if not exist "%PROFILE_SCRIPT%" (
+    echo [ERROR] Profile translator script not found: "%PROFILE_SCRIPT%"
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
     exit /b 1
 )
 
 set "PY_CMD="
 where python >nul 2>&1
 if not errorlevel 1 (
-    set "PY_CMD=python"
-) else (
+    python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
+    if not errorlevel 1 set "PY_CMD=python"
+)
+if "%PY_CMD%"=="" (
     where py >nul 2>&1
-    if not errorlevel 1 set "PY_CMD=py -3"
+    if not errorlevel 1 (
+        py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>&1
+        if not errorlevel 1 set "PY_CMD=py -3"
+    )
 )
 
 if "%PY_CMD%"=="" (
@@ -37,27 +42,39 @@ if "%PY_CMD%"=="" (
     echo  Install Python 3.10+ from https://www.python.org/ ^(check "Add Python to PATH"^)
     echo  and run:  pip install -r requirements.txt
     echo ========================================================================
-    if not "%NO_PAUSE%"=="1" pause
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
+    exit /b 1
+)
+
+%PY_CMD% -c "import yaml" >nul 2>&1
+if errorlevel 1 (
+    echo ========================================================================
+    echo  [ERROR] Missing dependency: PyYAML is not installed.
+    echo ========================================================================
+    echo  Run this command in the repository root:
+    echo    %PY_CMD% -m pip install -r requirements.txt
+    echo ========================================================================
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
     exit /b 1
 )
 
 if "%~1"=="" (
     %PY_CMD% -B -c "import sys; sys.path.insert(0, r'%ROOT_DIR%\profile_translator'); import translate as t; cfg = t.load_config(); _, _, k = t.resolve_llm_config(cfg); sys.exit(0 if k else 2)" >nul 2>&1
     if errorlevel 2 goto :missing_key
-    %PY_CMD% -B -u "%BUNDLE_SCRIPT%" --persona-mode llm --agenda-mode llm --out-dir "%OUT_DIR%"
+    %PY_CMD% -B -u "%PROFILE_SCRIPT%" --persona-mode llm --agenda-mode llm --out-dir "%OUT_DIR%"
 ) else (
-    %PY_CMD% -B -u "%BUNDLE_SCRIPT%" --out-dir "%OUT_DIR%" %*
+    %PY_CMD% -B -u "%PROFILE_SCRIPT%" --out-dir "%OUT_DIR%" %*
 )
 set "RUN_EXIT=%ERRORLEVEL%"
 
 echo.
 if not "%RUN_EXIT%"=="0" (
     echo [ERROR] Profile generation exited with code %RUN_EXIT%.
-    if not "%NO_PAUSE%"=="1" pause
+    if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
     exit /b %RUN_EXIT%
 )
 
-if not "%NO_PAUSE%"=="1" pause
+if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
 exit /b 0
 
 :missing_key
@@ -74,5 +91,5 @@ echo.
 echo    2. Or set OPENAI_API_KEY in your terminal environment before running.
 echo ========================================================================
 echo.
-if not "%NO_PAUSE%"=="1" pause
+if "%~1"=="" if not "%NO_PAUSE%"=="1" pause
 exit /b 2

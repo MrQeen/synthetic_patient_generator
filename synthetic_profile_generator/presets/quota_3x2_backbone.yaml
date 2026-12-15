@@ -1,0 +1,28 @@
+# Default stratified quota: Axis A (index-stroke NIHSS severity) x Axis B (mild vs major VCI).
+# Each cell is generated to exactly `n` profiles. Unlocked fields, including Block 1 and the unlocked
+# Block 2 sub-fields, are sampled conditionally on the cell (exact rejection sampling).
+# Any lockable field can be added under `where`, e.g. stroke.phase: chronic or cognition.domains.executive: severe.
+#
+# The six cells are equal-sized for coverage of the benchmark, not in population proportion. Mild stroke x
+# major VCI is only reachable through a pathway
+# (recurrent stroke, small-vessel disease, strategic infarct or low cognitive reserve; Gate 1 rule G1.11), so
+# that cell is split into two named pathways to keep the examples clinically explainable.
+
+population_mode: rehab_eligible
+seed: 20261205
+# w_tyb: 0.5   # optional override of the evidence-bank default
+
+axes:
+  A: stroke.severity      # mild (NIHSS 0-4) / moderate (5-15) / severe (> 15)
+  B: cognition.overall    # mild_vci / major_vci
+
+cells:
+  - {id: A_mild__B_mild_vci,      n: 2, where: {stroke.severity: mild,     cognition.overall: mild_vci}}
+  - {id: A_mild__B_major_vci__recurrent, n: 1,
+     where: {stroke.severity: mild, cognition.overall: major_vci, cognition.pathway: recurrent_stroke}}
+  - {id: A_mild__B_major_vci__strategic, n: 1,
+     where: {stroke.severity: mild, cognition.overall: major_vci, cognition.pathway: strategic_infarct}}
+  - {id: A_moderate__B_mild_vci,  n: 2, where: {stroke.severity: moderate, cognition.overall: mild_vci}}
+  - {id: A_moderate__B_major_vci, n: 2, where: {stroke.severity: moderate, cognition.overall: major_vci}}
+  - {id: A_severe__B_mild_vci,    n: 2, where: {stroke.severity: severe,   cognition.overall: mild_vci}}
+  - {id: A_severe__B_major_vci,   n: 2, where: {stroke.severity: severe,   cognition.overall: major_vci}}

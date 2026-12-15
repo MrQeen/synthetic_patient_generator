@@ -1,0 +1,15 @@
+{
+  "version": "synthetic-role-prompts/2.0.0",
+  "instances": [
+    {
+      "id": "syn_0001",
+      "profile_id": "SYN-0001",
+      "scenario_id": "check_in_general",
+      "category": "check_in",
+      "mode": "new_activity",
+      "max_rounds": 10,
+      "patient_sha256": "e3313169d95a739b84ee82b72983d4b4a65f817a5213cf87a0c58cb56357717f",
+      "therapist_sha256": "f7401ea0db482ce40824a6435adb27e98232262aa5401634181fef5bb2903de5"
+    }
+  ]
+}

@@ -1,4 +1,9 @@
-"""English text templates for scores and time since stroke in a synthetic profile."""
+"""Tier 1 deterministic clinical scale templates and the time-since-stroke de-duplication rule.
+
+No LLM is involved. The templates spell out what each number means so that small models (8B-9B) do not
+misread a past admission score as present disability, or treat a screening total as something the
+patient knows.
+"""
 from __future__ import annotations
 
 MRS_DEFINITIONS = {

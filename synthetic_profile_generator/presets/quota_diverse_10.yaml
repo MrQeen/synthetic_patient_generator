@@ -1,0 +1,38 @@
+# Ten disjoint combinations of index NIHSS severity, current VCI level, and stroke phase.
+# Five mild VCI / five major VCI. Five subacute / five chronic. All six NIHSS × VCI cells occur.
+# Selected cells also specify stroke type, lesion pattern or recurrence for coverage.
+# This is a demonstration sample for the English rehabilitation setting. The quotas are design choices.
+population_mode: rehab_eligible
+seed: 2026120510
+
+cells:
+  - id: mild_stroke_mild_vci_subacute
+    n: 1
+    where: {stroke.severity: mild, cognition.overall: mild_vci, stroke.phase: subacute, stroke.hemisphere: left_hemisphere}
+  - id: mild_stroke_mild_vci_chronic
+    n: 1
+    where: {stroke.severity: mild, cognition.overall: mild_vci, stroke.phase: chronic, stroke.hemisphere: subcortical_svd, stroke.subtype: ischaemic}
+  - id: mild_stroke_major_vci_chronic
+    n: 1
+    where: {stroke.severity: mild, cognition.overall: major_vci, stroke.phase: chronic, stroke.recurrence: recurrent}
+  - id: moderate_stroke_mild_vci_subacute
+    n: 1
+    where: {stroke.severity: moderate, cognition.overall: mild_vci, stroke.phase: subacute, stroke.hemisphere: posterior_circulation}
+  - id: moderate_stroke_mild_vci_chronic
+    n: 1
+    where: {stroke.severity: moderate, cognition.overall: mild_vci, stroke.phase: chronic, stroke.hemisphere: right_hemisphere}
+  - id: moderate_stroke_major_vci_subacute
+    n: 1
+    where: {stroke.severity: moderate, cognition.overall: major_vci, stroke.phase: subacute}
+  - id: moderate_stroke_major_vci_chronic
+    n: 1
+    where: {stroke.severity: moderate, cognition.overall: major_vci, stroke.phase: chronic, stroke.subtype: haemorrhagic}
+  - id: severe_stroke_mild_vci_subacute
+    n: 1
+    where: {stroke.severity: severe, cognition.overall: mild_vci, stroke.phase: subacute}
+  - id: severe_stroke_major_vci_subacute
+    n: 1
+    where: {stroke.severity: severe, cognition.overall: major_vci, stroke.phase: subacute}
+  - id: severe_stroke_major_vci_chronic
+    n: 1
+    where: {stroke.severity: severe, cognition.overall: major_vci, stroke.phase: chronic}

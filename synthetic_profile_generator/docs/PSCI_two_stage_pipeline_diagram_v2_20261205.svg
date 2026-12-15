@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1240" viewBox="0 0 1680 1240">
+  <g id="bg_canvas">
+    <rect x="0" y="0" width="1680" height="1240" fill="#FFFFFF" />
+  </g>
+  <g id="stage1_header_banner">
+    <rect x="20" y="10" width="1640" height="888" rx="16" ry="16" fill="#FAFBFD" stroke="#CBD5E1" stroke-width="1.8" />
+    <rect x="34" y="18" width="660" height="28" rx="6" ry="6" fill="#1E3A8A" />
+    <text x="364" y="37" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#FFFFFF" text-anchor="middle" font-weight="bold">STAGE 1 · Epidemiological &amp; Clinical Skeleton Sampler (synthetic.py · Pure Tier 1–4 &amp; Rules)</text>
+  </g>
+
+  <g id="node_quota">
+    <rect x="44" y="58" width="420" height="86" rx="34" ry="34" fill="#F8FAFC" stroke="#475569" stroke-width="2" />
+    <text x="254" y="92" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="20" fill="#0F172A" text-anchor="middle" font-weight="bold">Quota / Query Spec</text>
+    <text x="254" y="120" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#475569" text-anchor="middle">Target N · Seed · Natural / Quota Grid / Query</text>
+  </g>
+
+  <g id="node_evidence_bank">
+    <rect x="524" y="52" width="1000" height="96" rx="12" ry="12" fill="#EFF6FF" stroke="#2563EB" stroke-width="2.2" />
+    <text x="1024" y="82" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="20" fill="#1E3A8A" text-anchor="middle" font-weight="bold">Evidence Bank v2.0.0 (36 Sources: SRs, Registries, Cohorts &amp; Guidelines)</text>
+    <text x="1024" y="108" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">Truncated Normal (Mean ± SD) · Log-Normal (Median / IQR) · Marginal-Preserving OR Logit Shift (Tier 1–4)</text>
+    <text x="1024" y="133" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#475569" text-anchor="middle">Modes: Clinical Spectrum (w_tyb = 0) vs. Rehab-Eligible (w_tyb = 0.5 · English · mRS ≤ 4 · MoCA ≥ 12)</text>
+  </g>
+
+  <g id="links_layer1_to_layer2">
+    <line x1="1024" y1="148" x2="1024" y2="172" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="464" y1="101" x2="494" y2="101" stroke="#2563EB" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="494" y1="101" x2="494" y2="160" stroke="#2563EB" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="494" y1="160" x2="1016" y2="160" stroke="#2563EB" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1023,160 1014,154.5 1014,165.5" fill="#2563EB" />
+    <line x1="254" y1="172" x2="1284" y2="172" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="254" y1="172" x2="254" y2="190" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="254,197 248.5,188 259.5,188" fill="#475569" />
+    <line x1="754" y1="172" x2="754" y2="190" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="754,197 748.5,188 759.5,188" fill="#475569" />
+    <line x1="1284" y1="172" x2="1284" y2="190" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1284,197 1278.5,188 1289.5,188" fill="#475569" />
+  </g>
+
+  <g id="group_backbone_frame">
+    <rect x="44" y="197" width="1480" height="178" rx="14" ry="14" fill="#F8FAFF" stroke="#2563EB" stroke-width="2" stroke-dasharray="10 6" />
+    <text x="64" y="222" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1D4ED8" text-anchor="start" font-weight="bold">LAYER 2 · Core Conditioning Backbone (Exact rejection conditioning: locking [2] × [3] shifts upstream [1] &amp; [2] posteriors)</text>
+  </g>
+
+  <g id="node_1_basic_info">
+    <rect x="64" y="236" width="388" height="124" rx="10" ry="10" fill="#FFFFFF" stroke="#64748B" stroke-width="2" />
+    <text x="258" y="264" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#0F172A" text-anchor="middle" font-weight="bold">1. Basic Info &amp; Cognitive Reserve</text>
+    <text x="258" y="292" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Age · Sex · Ethnicity · Education Years (Reserve)</text>
+    <text x="258" y="317" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Household &amp; Caregiver Setup · HTN / HLD / DM</text>
+    <text x="258" y="343" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#64748B" text-anchor="middle">NRDO 2023 · STROKOG (Lo 2019) · Liew 2025</text>
+  </g>
+  <g id="link_1_to_2">
+    <line x1="452" y1="298" x2="489" y2="298" stroke="#2563EB" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="496,298 487,292.5 487,303.5" fill="#2563EB" />
+  </g>
+
+  <g id="node_2_stroke_severity">
+    <rect x="496" y="236" width="516" height="124" rx="10" ry="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2.6" />
+    <text x="754" y="264" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#1E3A8A" text-anchor="middle" font-weight="bold">2. Stroke Severity &amp; Course [Axis A]</text>
+    <text x="754" y="292" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">Subacute / Chronic (Acute excluded) · Subtype · Recurrence</text>
+    <text x="754" y="317" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">NIHSS · Current mRS · Lesion Archetype &amp; Strategic Site</text>
+    <text x="754" y="343" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#475569" text-anchor="middle">AHA/ASA 2023 · Weaver 2021 · Whiteley 2016 · Hagberg 2023</text>
+  </g>
+  <g id="link_2_to_3">
+    <line x1="1019" y1="298" x2="1049" y2="298" stroke="#1D4ED8" stroke-width="2.4" stroke-linecap="square" />
+    <polygon points="1012,298 1021,292.5 1021,303.5" fill="#1D4ED8" />
+    <polygon points="1056,298 1047,292.5 1047,303.5" fill="#1D4ED8" />
+  </g>
+
+  <g id="node_3_cognition">
+    <rect x="1056" y="236" width="448" height="124" rx="10" ry="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="2.6" />
+    <text x="1280" y="264" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#1E3A8A" text-anchor="middle" font-weight="bold">3. Cognition [Axis B · VICCCS]</text>
+    <text x="1280" y="292" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">Overall: Mild vs. Major VCI (+ Major VCI Pathway)</text>
+    <text x="1280" y="317" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">5 Core Domains + Education → MoCA · Trajectory</text>
+    <text x="1280" y="343" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#475569" text-anchor="middle">VICCCS 2018 · Pendlebury 2009/2019 · Obaid 2020</text>
+  </g>
+
+  <g id="links_layer2_to_layer3">
+    <line x1="258" y1="375" x2="258" y2="444" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="258,451 252.5,442 263.5,442" fill="#475569" />
+    <line x1="754" y1="375" x2="754" y2="444" stroke="#475569" stroke-width="2.4" stroke-linecap="square" />
+    <polygon points="754,451 748.5,442 759.5,442" fill="#475569" />
+    <line x1="1280" y1="375" x2="1280" y2="444" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1280,451 1274.5,442 1285.5,442" fill="#475569" />
+
+    <line x1="1280" y1="402" x2="273" y2="402" stroke="#2563EB" stroke-width="2.0" stroke-linecap="square" />
+    <polygon points="266,402 275,396.5 275,407.5" fill="#2563EB" />
+    <circle cx="754" cy="402" r="4" fill="#2563EB" />
+    <circle cx="1280" cy="402" r="4" fill="#2563EB" />
+    <text x="510" y="394" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14" fill="#1D4ED8" text-anchor="middle" font-weight="bold">2 (mRS, Phase) + 3 (Cognitive Status) → 4</text>
+
+    <line x1="770" y1="432" x2="1264" y2="432" stroke="#2563EB" stroke-width="2.0" stroke-linecap="square" />
+    <polygon points="763,432 772,426.5 772,437.5" fill="#2563EB" />
+    <polygon points="1271,432 1262,426.5 1262,437.5" fill="#2563EB" />
+    <text x="1017" y="424" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14" fill="#1D4ED8" text-anchor="middle" font-weight="bold">2 → 6 (Lesion → Aphasia)   ·   3 → 5 (Cognition → Mood)</text>
+  </g>
+
+  <g id="node_4_daily_life">
+    <rect x="44" y="451" width="460" height="170" rx="10" ry="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" />
+    <text x="274" y="479" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#0F172A" text-anchor="middle" font-weight="bold">4. Daily_Life_Func</text>
+    <text x="274" y="508" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">mRS → Physical BADL Assistance Level</text>
+    <text x="274" y="535" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">VCI &amp; Domains → 4 Cognitive IADLs (Money · Meds · Appts · Shop)</text>
+    <text x="274" y="562" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Age + Phase + Cognition → RTW Readiness</text>
+    <text x="274" y="592" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#64748B" text-anchor="middle">VICCCS 2018 · Kwok 2025 · Edwards 2018</text>
+  </g>
+
+  <g id="node_5_emotion">
+    <rect x="534" y="451" width="424" height="170" rx="10" ry="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" />
+    <text x="746" y="479" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#0F172A" text-anchor="middle" font-weight="bold">5. Emotion &amp; Associated Symptoms</text>
+    <text x="746" y="510" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="16" fill="#334155" text-anchor="middle">Depression · Anxiety · Fatigue · Sleep Disturbance</text>
+    <text x="746" y="539" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15" fill="#475569" text-anchor="middle">4-D Gaussian Copula (Apathy Removed Across Model)</text>
+    <text x="746" y="592" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">SVE 2026 · Knapp 2020 · Kirchberger 2022 · Hasan 2021</text>
+  </g>
+
+  <g id="link_fatigue_5_to_6">
+    <line x1="958" y1="572" x2="1017" y2="572" stroke="#2563EB" stroke-width="2.0" stroke-linecap="square" />
+    <polygon points="1024,572 1015,566.5 1015,577.5" fill="#2563EB" />
+    <text x="991" y="562" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#1D4ED8" text-anchor="middle" font-weight="bold">Fatigue</text>
+  </g>
+
+  <g id="node_6_communication">
+    <rect x="1024" y="451" width="500" height="170" rx="10" ry="10" fill="#FFFFFF" stroke="#475569" stroke-width="2" />
+    <text x="1274" y="478" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#0F172A" text-anchor="middle" font-weight="bold">6. Communication (MacDonald 2017 + TYB)</text>
+    <text x="1274" y="505" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Aphasia (L-Hemisphere) · Language → Word-Finding &amp; Repair</text>
+    <text x="1274" y="532" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Attention → Follow-up · Executive → Topic Maintenance</text>
+    <text x="1274" y="559" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">Fatigue → Conversational Stamina</text>
+    <text x="1274" y="586" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#334155" text-anchor="middle">MoCA &amp; Stamina → Turn Length (Short / Mixed / Long)</text>
+  </g>
+
+  <g id="links_layer3_to_layer4">
+    <line x1="274" y1="621" x2="274" y2="635" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="274" y1="635" x2="1274" y2="635" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="1274" y1="635" x2="1274" y2="621" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="746" y1="621" x2="746" y2="646" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="746,653 740.5,644 751.5,644" fill="#475569" />
+  </g>
+
+  <g id="node_7_self_perception">
+    <rect x="184" y="653" width="1140" height="92" rx="12" ry="12" fill="#F0F9FF" stroke="#0284C7" stroke-width="2.4" />
+    <text x="754" y="681" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#0C4A6E" text-anchor="middle" font-weight="bold">7. Self-Perception &amp; Awareness (Structured Skeleton · Synthesizes 4 + 5 + 6 &amp; Exec / Hemisphere)</text>
+    <text x="754" y="707" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">Awareness: Accurate | Over-worried (Requires Mood Distress) | Underestimates (Major VCI · Exec · R-Hemi)</text>
+    <text x="754" y="732" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.2" fill="#475569" text-anchor="middle">Deterministic Salient Bottleneck Hints (Top 2–3 Functional Drivers; 9 Free-Text Slots Left Empty in Stage 1)</text>
+  </g>
+
+  <g id="link_layer4_to_gate1">
+    <line x1="754" y1="745" x2="754" y2="760" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="754" y1="760" x2="264" y2="760" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <line x1="264" y1="760" x2="264" y2="771" stroke="#475569" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="264,778 258.5,769 269.5,769" fill="#475569" />
+  </g>
+
+  <g id="node_gate1_plausibility">
+    <polygon points="44,824 76,778 452,778 484,824 452,870 76,870" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" />
+    <text x="264" y="818" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18" fill="#92400E" text-anchor="middle" font-weight="bold">Gate 1: Clinical Plausibility OK?</text>
+    <text x="264" y="844" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#475569" text-anchor="middle">G1.1–G1.11: Lesion · VICCCS · mRS · RTW · Solo Living</text>
+  </g>
+
+  <g id="link_gate1_to_gate2">
+    <line x1="484" y1="824" x2="539" y2="824" stroke="#16A34A" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="546,824 537,818.5 537,829.5" fill="#16A34A" />
+    <text x="515" y="814" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15" fill="#15803D" text-anchor="middle" font-weight="bold">Yes</text>
+  </g>
+
+  <g id="node_gate2_non_identity">
+    <polygon points="546,824 578,778 954,778 986,824 954,870 578,870" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" />
+    <text x="766" y="818" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18" fill="#92400E" text-anchor="middle" font-weight="bold">Gate 2: Non-Identity Check OK?</text>
+    <text x="766" y="844" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#475569" text-anchor="middle">vs. Real Survivors: Sex · Age (±1y) · Edu / MoCA</text>
+  </g>
+
+  <g id="link_gate2_to_s1_output">
+    <line x1="986" y1="824" x2="1041" y2="824" stroke="#16A34A" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1048,824 1039,818.5 1039,829.5" fill="#16A34A" />
+    <text x="1017" y="814" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15" fill="#15803D" text-anchor="middle" font-weight="bold">Yes</text>
+  </g>
+
+  <g id="node_stage1_output">
+    <rect x="1048" y="776" width="476" height="96" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.5" />
+    <text x="1286" y="805" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18.5" fill="#065F46" text-anchor="middle" font-weight="bold">Stage 1 Skeleton JSON</text>
+    <text x="1286" y="831" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#1E293B" text-anchor="middle">Pure Structured Fields + Tier 1–4 Provenance</text>
+    <text x="1286" y="855" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#065F46" text-anchor="middle">→ 3-Column Evidence Card (T1–T4 / rule) · output/profile/</text>
+  </g>
+
+  <g id="links_reject_resample_s1">
+    <line x1="264" y1="870" x2="264" y2="888" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="766" y1="870" x2="766" y2="888" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="264" y1="888" x2="1584" y2="888" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="1584" y1="888" x2="1584" y2="298" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="1584" y1="536" x2="1531" y2="536" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <polygon points="1524,536 1533,530.5 1533,541.5" fill="#D97706" />
+    <line x1="1584" y1="298" x2="1531" y2="298" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <polygon points="1524,298 1533,292.5 1533,303.5" fill="#D97706" />
+    <text x="342" y="883" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#B45309" text-anchor="middle" font-weight="bold">No (Conflict)</text>
+    <text x="850" y="883" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#B45309" text-anchor="middle" font-weight="bold">No (Too Close)</text>
+    <text x="1616" y="592" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="15.5" fill="#B45309" text-anchor="middle" font-weight="bold" transform="rotate(-90 1616 592)">No: Reject &amp; Resample (Local / Full)</text>
+  </g>
+
+  <g id="decoupling_boundary">
+    <line x1="20" y1="918" x2="1660" y2="918" stroke="#6D28D9" stroke-width="2.2" stroke-dasharray="12 6" />
+    <rect x="440" y="904" width="800" height="26" rx="13" ry="13" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.6" />
+    <text x="840" y="922" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#5B21B6" text-anchor="middle" font-weight="bold">DECOUPLED STAGE BOUNDARY — Zero Mutation of Stage 1 Evidence Bank, Marginals, or Tier 1–4 Provenance</text>
+  </g>
+
+  <g id="stage2_container">
+    <rect x="20" y="940" width="1640" height="284" rx="16" ry="16" fill="#FAF8FF" stroke="#7C3AED" stroke-width="2" stroke-dasharray="10 6" />
+    <rect x="34" y="950" width="690" height="28" rx="6" ry="6" fill="#5B21B6" />
+    <text x="379" y="969" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#FFFFFF" text-anchor="middle" font-weight="bold">STAGE 2 · Persona &amp; Everyday Habit Instantiation (instantiate_persona.py · stage2_persona)</text>
+  </g>
+
+  <g id="link_s1_output_to_s2">
+    <line x1="1286" y1="872" x2="1286" y2="964" stroke="#059669" stroke-width="2.4" stroke-linecap="square" />
+    <line x1="1286" y1="964" x2="778" y2="964" stroke="#059669" stroke-width="2.4" stroke-linecap="square" />
+    <line x1="778" y1="964" x2="778" y2="995" stroke="#059669" stroke-width="2.4" stroke-linecap="square" />
+    <polygon points="778,1002 772.5,993 783.5,993" fill="#059669" />
+    <text x="1032" y="957" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#065F46" text-anchor="middle" font-weight="bold">Validated Stage 1 Skeleton JSON (Read-Only Input)</text>
+  </g>
+
+  <g id="node_s2_exemplar_bank">
+    <rect x="44" y="1002" width="444" height="148" rx="12" ry="12" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2.2" />
+    <text x="266" y="1031" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18" fill="#4C1D95" text-anchor="middle" font-weight="bold">Persona Exemplar Bank (v1.0.0)</text>
+    <text x="266" y="1058" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.8" fill="#1E293B" text-anchor="middle">persona_exemplars.yaml · 9 Static Habit Buckets</text>
+    <text x="266" y="1084" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#334155" text-anchor="middle">Sleep/Tea · Pacing · Memory · Meds/Bills · Cooking</text>
+    <text x="266" y="1108" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#334155" text-anchor="middle">Work · Home Rehab · Social · Positive Mindsets</text>
+    <text x="266" y="1134" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#6D28D9" text-anchor="middle">4-Bucket Filter: Excludes Course/B, [Today]/C &amp; Neg Lists</text>
+  </g>
+
+  <g id="link_exemplar_to_instantiator">
+    <line x1="488" y1="1076" x2="537" y2="1076" stroke="#7C3AED" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="544,1076 535,1070.5 535,1081.5" fill="#7C3AED" />
+  </g>
+
+  <g id="node_s2_instantiator">
+    <rect x="544" y="1002" width="468" height="148" rx="12" ry="12" fill="#FFFFFF" stroke="#6D28D9" stroke-width="2.4" />
+    <text x="778" y="1031" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="18" fill="#4C1D95" text-anchor="middle" font-weight="bold">Skeleton-Constrained Persona Instantiator</text>
+    <text x="778" y="1058" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.8" fill="#1E293B" text-anchor="middle">Mode A: Deterministic Template | Mode B: Few-Shot LLM</text>
+    <text x="778" y="1084" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.8" fill="#334155" text-anchor="middle">Populates 9 Free-Text Slots + Daily Habits + Anchor Episode</text>
+    <text x="778" y="1110" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#334155" text-anchor="middle">Plain SG English · Job/Age/Timeline-Matched · Zero Dangling Refs</text>
+    <text x="778" y="1136" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.5" fill="#64748B" text-anchor="middle">Optional: --emit-prompts-dir (Hydrated LLM Few-Shot Packets)</text>
+  </g>
+
+  <g id="link_instantiator_to_gate_s2">
+    <line x1="1012" y1="1076" x2="1057" y2="1076" stroke="#6D28D9" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1064,1076 1055,1070.5 1055,1081.5" fill="#6D28D9" />
+  </g>
+
+  <g id="node_s2_gate">
+    <polygon points="1064,1076 1094,1022 1310,1022 1340,1076 1310,1130 1094,1130" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" />
+    <text x="1202" y="1062" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="17" fill="#92400E" text-anchor="middle" font-weight="bold">Gate P2.1–P2.7 OK?</text>
+    <text x="1202" y="1087" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#475569" text-anchor="middle">Zero B/C Leak · Zero Jargon</text>
+    <text x="1202" y="1109" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#475569" text-anchor="middle">mRS · RTW · Caregiver · Timeline</text>
+  </g>
+
+  <g id="link_s2_retry">
+    <line x1="1202" y1="1130" x2="1202" y2="1192" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="1202" y1="1192" x2="778" y2="1192" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <line x1="778" y1="1192" x2="778" y2="1157" stroke="#D97706" stroke-width="2.0" stroke-linecap="square" stroke-dasharray="8 5" />
+    <polygon points="778,1150 772.5,1159 783.5,1159" fill="#D97706" />
+    <text x="990" y="1183" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#B45309" text-anchor="middle" font-weight="bold">No: Validation Feedback → Retry Instantiation</text>
+  </g>
+
+  <g id="link_s2_gate_to_output">
+    <line x1="1340" y1="1076" x2="1387" y2="1076" stroke="#16A34A" stroke-width="2.2" stroke-linecap="square" />
+    <polygon points="1394,1076 1385,1070.5 1385,1081.5" fill="#16A34A" />
+    <text x="1367" y="1066" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#15803D" text-anchor="middle" font-weight="bold">Yes</text>
+  </g>
+
+  <g id="node_s2_output">
+    <rect x="1394" y="1002" width="244" height="148" rx="12" ry="12" fill="#ECFDF5" stroke="#059669" stroke-width="2.5" />
+    <text x="1516" y="1032" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="17.5" fill="#065F46" text-anchor="middle" font-weight="bold">SP Simulator Case</text>
+    <text x="1516" y="1059" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#1E293B" text-anchor="middle">Stage 2 JSON + Card</text>
+    <text x="1516" y="1084" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#1E293B" text-anchor="middle">known_facts</text>
+    <text x="1516" y="1108" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="14.5" fill="#1E293B" text-anchor="middle">initial_memories</text>
+    <text x="1516" y="1134" font-family="Calibri, Segoe UI, Arial, sans-serif" font-size="13.8" fill="#065F46" text-anchor="middle">patient_role_notes → SP</text>
+  </g>
+</svg>

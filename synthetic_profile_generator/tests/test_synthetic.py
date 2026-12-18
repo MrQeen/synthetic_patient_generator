@@ -777,5 +777,43 @@ class TestExportersAndCli(unittest.TestCase):
         self.assertEqual(synthetic.main(["--mode", "query", "--where", "stroke.phase=acute"]), 2)
 
 
+QUOTA_MOCA_STRATA = ROOT / "presets" / "quota_2x3x2_moca_strata.yaml"
+MOCA_STRATA = {"moca22_25": (22, 25, "mild_vci"), "moca18_21": (18, 21, "mild_vci"), "moca12_17": (12, 17, "major_vci")}
+
+
+class TestMocaStrataQuota(unittest.TestCase):
+    def test_quota_2x3x2_moca_strata_preset(self):
+        """Stroke group (2) x MoCA stratum (3) x phase (2): 12 cells x 10, each modsev cell 7 moderate + 3 severe."""
+        spec, plan = synthetic.load_quota(QUOTA_MOCA_STRATA)
+        self.assertEqual(spec["population_mode"], "rehab_eligible")
+        profiles, stats = generate(BANK, plan, seed=spec["seed"], population_mode=spec["population_mode"])
+        self.assertEqual(len(profiles), 120)
+        for cell in stats["cells"]:
+            self.assertEqual(cell["target_n"], cell["achieved_n"])
+        elig = BANK.modes["rehab_eligible"]["eligibility"]
+        by_cell = {}
+        for p in profiles:
+            self.assertEqual(validators.gate1(p, elig), [])
+            by_cell.setdefault(p["stratum"]["cell"], []).append(p)
+        self.assertEqual(len(by_cell), 12)
+        for cell_id, members in by_cell.items():
+            self.assertEqual(len(members), 10, cell_id)
+            group, rest = cell_id.split("_stroke_")
+            stratum, phase = rest.rsplit("_", 1)
+            lo, hi, vci = MOCA_STRATA[stratum]
+            severities = [p["2_stroke_severity_course"]["nihss_severity"] for p in members]
+            if group == "mild":
+                self.assertEqual(set(severities), {"mild"})
+            else:
+                self.assertEqual(group, "modsev")
+                self.assertEqual((severities.count("moderate"), severities.count("severe")), (7, 3), cell_id)
+            for p in members:
+                score = p["2_stroke_severity_course"]["nihss_score"]
+                self.assertTrue(score <= 4 if group == "mild" else score >= 5, cell_id)
+                self.assertEqual(p["2_stroke_severity_course"]["phase"], phase)
+                self.assertEqual(p["3_cognition"]["overall_vci"], vci)
+                self.assertTrue(lo <= p["3_cognition"]["moca_total"] <= hi, (cell_id, p["3_cognition"]["moca_total"]))
+
+
 if __name__ == "__main__":
     unittest.main()

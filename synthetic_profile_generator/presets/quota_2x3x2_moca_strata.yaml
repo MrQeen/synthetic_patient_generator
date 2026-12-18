@@ -1,0 +1,65 @@
+# Stratified quota, 2026-12-18: stroke group (2) x MoCA stratum (3) x phase (2) = 12 analysis cells x 10 profiles.
+# Default design of profile_translator/tools/generate_profiles.py since that date; it replaces the 3 x 2 x 2 design
+# (NIHSS mild / moderate / severe x mild / major VCI x phase), whose cells stay available by name and in
+# quota_3x2_backbone.yaml.
+#
+# Axis A, stroke group (index-stroke NIHSS):
+#   mild_stroke    NIHSS 0-4
+#   modsev_stroke  NIHSS >= 5 (moderate 5-15 and severe >= 16 pooled). Each modsev cell is written as two lines with
+#                  the same id, 7 profiles with NIHSS 5-15 and 3 with NIHSS >= 16, so the mix is fixed and not left
+#                  to chance (left free, the share of NIHSS >= 16 among NIHSS >= 5 differs between MoCA strata and
+#                  is highest in the lowest one). nihss_score and the three-level nihss_severity stay in every
+#                  profile as descriptive fields; all Gate 1 rules still read them.
+#   Sources for a two-group split: NIHSS <= 5 goes home, 6-13 goes to rehabilitation, > 13 to a nursing facility
+#   (Schlegel 2003, Stroke, doi 10.1161/01.str.0000048217.44714.02); NIHSS >= 16 forecasts death or severe disability
+#   (Adams 1999, Neurology, doi 10.1212/wnl.53.1.126). The 4/5 cut follows the registry bands already used by the
+#   evidence bank (stroke.nihss_severity).
+#
+# Axis B, MoCA stratum (a screening-score stratification, NOT a diagnostic grading; VICCCS-2 has only mild and major
+# VCI and separates them by IADL independence, Skrobot 2018, doi 10.1016/j.jalz.2017.09.007):
+#   moca22_25  MoCA 22-25, overall_vci = mild_vci
+#   moca18_21  MoCA 18-21, overall_vci = mild_vci
+#   moca12_17  MoCA 12-17, overall_vci = major_vci (12 is the rehab_eligible MoCA floor; the explicit lock keeps
+#              the stratum at 12-17 if the file is run with population_mode clinical_spectrum)
+#   Cut 21/22: optimal post-stroke screening cut-off in a meta-analysis of 24 studies, 4,231 patients (Wei 2023,
+#   Int J Stroke, doi 10.1177/17474930231178660); pooled sensitivity 0.84 and specificity 0.78 at < 22 (Lees 2014,
+#   Stroke, doi 10.1161/STROKEAHA.114.005842); separates moderate-severe VCI (>= 3 impaired domains) in Singapore
+#   patients (Dong 2012, J Neurol Neurosurg Psychiatry, doi 10.1136/jnnp-2011-302070).
+#   Cut 17/18: lower end of the MoCA publisher's mild range 18-25, taken from Nasreddine 2005 (doi
+#   10.1111/j.1532-5415.2005.53221.x; mocacognition.com FAQ); MoCA 18 equates to MMSE 24 and MCI vs dementia separates
+#   at about 17 in ADNI (Trzepacz 2015, BMC Geriatr, doi 10.1186/s12877-015-0103-3).
+#   These citations were checked against PubMed abstracts on 2026-12-18, not against full texts.
+#
+# Axis C, phase: subacute / chronic (unchanged).
+#
+# Cells are equal-sized for coverage of the benchmark, not in population proportion: in natural rehab_eligible draws
+# MoCA 22-25 is the most common stratum and 12-17 the rarest. Mild stroke x moca12_17 is only reachable through a
+# major-VCI pathway (Gate 1 rule G1.11).
+
+population_mode: rehab_eligible
+seed: 20261218
+
+axes:
+  A: stroke group         # mild_stroke (NIHSS 0-4) / modsev_stroke (NIHSS >= 5)
+  B: MoCA stratum         # moca22_25 / moca18_21 / moca12_17
+  C: stroke.phase         # subacute / chronic
+
+cells:
+  - {id: mild_stroke_moca22_25_subacute, n: 10, where: {stroke.severity: mild, cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: subacute}}
+  - {id: mild_stroke_moca22_25_chronic,  n: 10, where: {stroke.severity: mild, cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: chronic}}
+  - {id: mild_stroke_moca18_21_subacute, n: 10, where: {stroke.severity: mild, cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: subacute}}
+  - {id: mild_stroke_moca18_21_chronic,  n: 10, where: {stroke.severity: mild, cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: chronic}}
+  - {id: mild_stroke_moca12_17_subacute, n: 10, where: {stroke.severity: mild, cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: subacute}}
+  - {id: mild_stroke_moca12_17_chronic,  n: 10, where: {stroke.severity: mild, cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca22_25_subacute, n: 7, where: {stroke.severity: moderate, cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca22_25_subacute, n: 3, where: {stroke.severity: severe,   cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca22_25_chronic,  n: 7, where: {stroke.severity: moderate, cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca22_25_chronic,  n: 3, where: {stroke.severity: severe,   cognition.overall: mild_vci, cognition.moca: '>=22', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca18_21_subacute, n: 7, where: {stroke.severity: moderate, cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca18_21_subacute, n: 3, where: {stroke.severity: severe,   cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca18_21_chronic,  n: 7, where: {stroke.severity: moderate, cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca18_21_chronic,  n: 3, where: {stroke.severity: severe,   cognition.overall: mild_vci, cognition.moca: '<=21', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca12_17_subacute, n: 7, where: {stroke.severity: moderate, cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca12_17_subacute, n: 3, where: {stroke.severity: severe,   cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: subacute}}
+  - {id: modsev_stroke_moca12_17_chronic,  n: 7, where: {stroke.severity: moderate, cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: chronic}}
+  - {id: modsev_stroke_moca12_17_chronic,  n: 3, where: {stroke.severity: severe,   cognition.overall: major_vci, cognition.moca: '>=12', stroke.phase: chronic}}

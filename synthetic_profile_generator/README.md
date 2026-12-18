@@ -78,7 +78,7 @@ synthetic_profile_generator/
 ├── instantiate_persona.py          # Stage 2 CLI 主入口：将 Stage 1 骨架实例化为含个人习惯与锚点事件的完整档案与模拟器草稿
 ├── evidence_bank.yaml              # Stage 1 循证参数库（Tier 1-4、来源，不混入微观生活习惯）
 ├── persona_exemplars.yaml          # Stage 2 行为机制与风格范本库（仅静态个人习惯，严格排除课程进度/Today 状态/负向策略清单）
-├── presets/                        # quota_3x2_backbone.yaml、quota_diverse_10.yaml
+├── presets/                        # quota_2x3x2_moca_strata.yaml、quota_3x2_backbone.yaml、quota_diverse_10.yaml
 ├── engine/
 │   ├── distributions.py            # TruncatedNormal、LogNormalFromIQR、Bernoulli/Categorical、OR logit 偏移、Gaussian Copula
 │   ├── dag_sampler.py              # 五层 DAG 正向与条件抽样、证据库读取、配额/查询解析
@@ -143,6 +143,18 @@ python synthetic.py --mode quota --quota-file presets/quota_diverse_10.yaml --wi
 - 拼错的字段或取值、`stroke.phase=acute`、超出人群资格的锁定（如 rehab_eligible 下 `cognition.verbal_language=severe`）会立即报错。
 
 配额文件格式见 `presets/quota_3x2_backbone.yaml`，每个格子写 `id`、`n` 和 `where`，也可在文件顶部给 `population_mode`、`seed`、`w_tyb`。
+
+### 12 格配额（2026-12-18 起）
+
+`presets/quota_2x3x2_moca_strata.yaml` 是卒中组（2）× MoCA 层（3）× 分期（2）共 12 格、每格 10 例的配额，也是 `profile_translator/tools/generate_profiles.py` 的默认分层。
+
+- 卒中组：`mild_stroke` 为发病时 NIHSS 0–4；`modsev_stroke` 为 NIHSS ≥ 5，每格固定 7 例 NIHSS 5–15 加 3 例 NIHSS ≥ 16（同一个 `id` 写两行）。
+- MoCA 层：`moca22_25` 和 `moca18_21` 属于 mild_vci，用单侧锁 `cognition.moca: '>=22'` / `'<=21'` 分开；`moca12_17` 属于 major_vci，12 是 rehab_eligible 的 MoCA 下限。MoCA 层是按筛查分数做的分层，不是诊断分级。
+- 切点的临床依据（含 DOI）写在该文件开头的注释里。原来的 3×2 设计仍可用 `presets/quota_3x2_backbone.yaml`。
+
+```bash
+python synthetic.py --mode quota --quota-file presets/quota_2x3x2_moca_strata.yaml --out out/quota_moca_strata.json
+```
 
 ## 五层架构
 

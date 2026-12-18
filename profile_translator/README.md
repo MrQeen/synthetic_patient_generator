@@ -58,17 +58,28 @@ output/
 - **轻度卒中也可能出现 Major VCI（`mild_stroke_major_vci`）**：例如既往复发卒中（`recurrent_stroke`）、皮质下小血管病累积负荷（`subcortical_svd`）、丘脑等关键部位梗死（`strategic_infarct`）或较低认知储备（生成器 Gate 1 `G1.11` 机制通路）。
 - **重度卒中也可能维持在 Mild VCI（`severe_stroke_mild_vci`）**：例如局灶运动缺损较重但语言与执行功能网络相对保留、认知储备较高的患者。
 
-如果使用无约束的自然随机抽样（`--mode natural`），样本会集中于最常见的模态组合，且 `stratum.locks` 为空。因此，`generate_profiles.py` **默认采用 12 格分层配额抽样**（3 级 `stroke_severity` × 2 级 `cognitive_status` × 2 个恢复分期 `subacute` / `chronic`），通过五层 DAG 精确条件拒绝采样自动锁定并写入清晰的 `stratum` 信息：
+如果使用无约束的自然随机抽样（`--mode natural`），样本会集中于最常见的模态组合，且 `stratum.locks` 为空。因此，`generate_profiles.py` **默认采用 12 格分层配额抽样**（2 个卒中组 × 3 个 MoCA 层 × 2 个恢复分期 `subacute` / `chronic`），通过五层 DAG 精确条件拒绝采样自动锁定并写入清晰的 `stratum` 信息：
+
+| 轴 | 层 | 定义 |
+|---|---|---|
+| A 卒中组 | `mild_stroke` | 发病时 NIHSS 0–4 |
+| A 卒中组 | `modsev_stroke` | 发病时 NIHSS ≥ 5，配额中按 NIHSS 5–15 与 NIHSS ≥ 16 固定 7:3 写入 |
+| B MoCA 层 | `moca22_25` | MoCA 22–25，`mild_vci` |
+| B MoCA 层 | `moca18_21` | MoCA 18–21，`mild_vci` |
+| B MoCA 层 | `moca12_17` | MoCA 12–17，`major_vci`（12 是 `rehab_eligible` 的 MoCA 下限） |
+
+MoCA 层是按筛查分数做的分层，不是诊断分级。`stroke_severity`（NIHSS 三档）和 `cognitive_status`（mild / major VCI）仍作为描述字段写在每份 `stratum` 里。切点及其临床依据见 `synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml`。2026-12-18 起由这套设计取代原来的 3 级 `stroke_severity` × 2 级 `cognitive_status` × 2 个分期；原来的格子名（如 `mild_stroke_major_vci`）仍可用于 `--stratum`。
 
 ```json
 "stratum": {
-  "cell": "mild_stroke_major_vci_chronic",
-  "stroke_severity": "mild",
-  "cognitive_status": "major_vci",
+  "cell": "modsev_stroke_moca18_21_chronic",
+  "stroke_severity": "moderate",
+  "cognitive_status": "mild_vci",
   "phase": "chronic",
   "locks": [
-    "2_stroke_severity_course.nihss_severity=mild",
-    "3_cognition.overall_vci=major_vci",
+    "2_stroke_severity_course.nihss_severity=moderate",
+    "3_cognition.overall_vci=mild_vci",
+    "3_cognition.moca_total<=21",
     "2_stroke_severity_course.phase=chronic"
   ]
 }
@@ -78,13 +89,16 @@ output/
 
 ```powershell
 # 指定 6 格 Axis A × Axis B 组合（自动在 subacute / chronic 间分层）：
-#   可选值：mild_stroke_mild_vci, mild_stroke_major_vci,
-#          moderate_stroke_mild_vci, moderate_stroke_major_vci,
-#          severe_stroke_mild_vci, severe_stroke_major_vci
-python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_major_vci
+#   可选值：mild_stroke_moca22_25, mild_stroke_moca18_21, mild_stroke_moca12_17,
+#          modsev_stroke_moca22_25, modsev_stroke_moca18_21, modsev_stroke_moca12_17
+#   （原来的名称如 mild_stroke_major_vci、severe_stroke_mild_vci 仍可使用）
+python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_moca12_17
 
 # 指定完整 12 格名称（同时锁定恢复期 subacute 或 chronic）：
-python -B profile_translator/tools/generate_profiles.py --n 1 --stratum severe_stroke_mild_vci_subacute
+python -B profile_translator/tools/generate_profiles.py --n 1 --stratum modsev_stroke_moca22_25_subacute
+
+# 按默认设计生成完整的 120 例配额（12 格各 10 例，每个 modsev 格为 7 例 NIHSS 5–15 加 3 例 NIHSS ≥ 16）：
+python -B profile_translator/tools/generate_profiles.py --quota-file synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml --out-dir output/moca_strata_120
 
 # 使用预设的 3×2 骨干配额文件（对 mild_stroke_major_vci 显式拆分复发与关键部位梗死通路）：
 python -B profile_translator/tools/generate_profiles.py --quota-file synthetic_profile_generator/presets/quota_3x2_backbone.yaml --out-dir output/backbone_12

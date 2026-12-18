@@ -4,11 +4,13 @@ Axis A x Axis B stratification (`stratum`), Finalized Scenarios splicing, and Op
 """
 from __future__ import annotations
 
+import collections
 import contextlib
 import copy
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -754,6 +756,80 @@ class TestTwoFoldersStratificationAndOneClickTool(unittest.TestCase):
         self.assertEqual(enriched["sampling_mode"], "natural")
         self.assertEqual(enriched["locks"], [])
 
+    def test_default_quota_is_stroke_group_x_moca_stratum_x_phase(self):
+        """Default 12 cells since 2026-12-18; the earlier severity x VCI names stay valid for --stratum."""
+        bands = {"moca22_25": (22, 25, "mild_vci"), "moca18_21": (18, 21, "mild_vci"), "moca12_17": (12, 17, "major_vci")}
+        new_ids = {f"{g}_stroke_{m}_{p}" for g in ("mild", "modsev") for m in bands for p in ("subacute", "chronic")}
+        self.assertEqual({f"{a}_stroke_{b}_{p}" for a, b, p in gen_profiles.CELLS_12}, new_ids)
+
+        def cells(text):
+            return [(cid, int(n), where) for cid, n, where in
+                    re.findall(r"- id: (\S+)\n\s+n: (\d+)\n\s+where: \{(.*)\}", text)]
+
+        counts, severe = collections.Counter(), collections.Counter()
+        for cid, n, where in cells(gen_profiles.build_auto_quota_yaml(n=120, seed=1)):
+            counts[cid] += n
+            group, rest = cid.split("_stroke_")
+            stratum, phase = rest.rsplit("_", 1)
+            self.assertIn(f"cognition.overall: {bands[stratum][2]}", where)
+            self.assertIn(f"stroke.phase: {phase}", where)
+            self.assertEqual("cognition.moca: '>=22'" in where, stratum == "moca22_25")
+            self.assertEqual("cognition.moca: '<=21'" in where, stratum == "moca18_21")
+            self.assertEqual("cognition.moca: '>=12'" in where, stratum == "moca12_17")
+            self.assertEqual("stroke.severity: mild" in where, group == "mild")
+            if "stroke.severity: severe" in where:
+                severe[cid] += n
+        self.assertEqual(dict(counts), {cid: 10 for cid in new_ids})
+        self.assertEqual(dict(severe), {cid: 3 for cid in new_ids if cid.startswith("modsev")})
+        for n in (1, 5, 12, 13):
+            got = cells(gen_profiles.build_auto_quota_yaml(n=n, seed=n))
+            self.assertEqual(sum(k for _, k, _ in got), n)
+            self.assertLessEqual({cid for cid, _, _ in got}, new_ids)
+
+        self.assertEqual(gen_profiles.parse_stratum_spec("modsev_stroke_moca18_21"),
+                         [("modsev", "moca18_21", "subacute"), ("modsev", "moca18_21", "chronic")])
+        self.assertEqual(gen_profiles.parse_stratum_spec("mild-stroke-moca12-17-chronic"),
+                         [("mild", "moca12_17", "chronic")])
+        self.assertEqual(gen_profiles.parse_stratum_spec("mild_stroke_major_vci"),
+                         [("mild", "major_vci", "subacute"), ("mild", "major_vci", "chronic")])
+        self.assertEqual(
+            sorted(where for _, _, where in cells(
+                gen_profiles.build_auto_quota_yaml(n=2, seed=77, stratum="severe_stroke_mild_vci"))),
+            ["stroke.severity: severe, cognition.overall: mild_vci, stroke.phase: chronic",
+             "stroke.severity: severe, cognition.overall: mild_vci, stroke.phase: subacute"])
+        with self.assertRaises(ValueError):
+            gen_profiles.parse_stratum_spec("modsev_stroke_major_vci")
+
+        if not gen_profiles.has_full_evidence_generator():
+            return
+        cfg_file = self.tmp / "cfg_moca_strata.json"
+        cfg = cli.load_config()
+        cfg["paths"]["env_files"] = []
+        cfg_file.write_text(json.dumps(cfg), encoding="utf-8")
+        out_dir = self.tmp / "moca_strata_12"
+        rc, written, _ = gen_profiles.generate_profiles(
+            n=12, seed=20261218, out_dir=out_dir, persona_mode="local", config_path=cfg_file, quiet=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(written), 12)
+        seen = set()
+        for tfile in written:
+            tr = load_json(tfile)
+            raw = load_json(out_dir / "synthetic" / tfile.name.replace(".translated.json", ".json"))
+            st = raw["stratum"]
+            self.assertEqual(tr["stratum"], st)
+            seen.add(st["cell"])
+            group, rest = st["cell"].split("_stroke_")
+            stratum, phase = rest.rsplit("_", 1)
+            lo, hi, vci = bands[stratum]
+            self.assertTrue(lo <= raw["3_cognition"]["moca_total"] <= hi, (st["cell"], raw["3_cognition"]["moca_total"]))
+            self.assertEqual(st["cognitive_status"], vci)
+            self.assertEqual(st["phase"], phase)
+            self.assertEqual(st["stroke_severity"] == "mild", group == "mild")
+            self.assertTrue(raw["2_stroke_severity_course"]["nihss_score"] <= 4 if group == "mild"
+                            else raw["2_stroke_severity_course"]["nihss_score"] >= 5, st["cell"])
+        self.assertEqual(seen, new_ids)
+
     def test_generate_profiles_two_clean_folders_stratification_and_collision_safety(self):
         cfg_file = self.tmp / "cfg.json"
         cfg = cli.load_config()
@@ -802,7 +878,10 @@ class TestTwoFoldersStratificationAndOneClickTool(unittest.TestCase):
         self.assertIn(raw1["stratum"]["cognitive_status"], ("mild_vci", "major_vci"))
         self.assertIn(raw1["stratum"]["phase"], ("subacute", "chronic"))
         if gen_profiles.has_full_evidence_generator():
-            self.assertEqual(len(raw1["stratum"]["locks"]), 3)
+            # Default cells are stroke group x MoCA stratum x phase: severity, overall VCI, a one-sided MoCA bound
+            # and phase are locked.
+            self.assertIn(raw1["stratum"]["cell"], {f"{a}_stroke_{b}_{p}" for a, b, p in gen_profiles.CELLS_12})
+            self.assertEqual(len(raw1["stratum"]["locks"]), 4)
             self.assertEqual(tr1["stratum"], raw1["stratum"])
 
         # Second click (--n 1) -> accumulates syn_0002 without overwriting syn_0001 or adding extra folders!

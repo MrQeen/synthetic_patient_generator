@@ -5,14 +5,15 @@ Under `<out_dir>` (default: `output/`), creates strictly TWO folders and zero ex
   1. `<out_dir>/synthetic/<case>.json`            — raw Stage-1 generator profile per patient (with Axis A x Axis B stratum)
   2. `<out_dir>/translated/<case>.translated.json` — clean translated profile per patient (`1_basic_info`..`8_personal_routines_and_style` + `patient_agenda`, without `salient_bottleneck_hints`)
 
-By default, samples across the 12 canonical Axis A (`stroke.severity`: mild/moderate/severe) x
-Axis B (`cognition.overall`: mild_vci/major_vci) x `phase` (subacute/chronic) strata so `stratum`
-is always informative and non-empty.
+By default, samples across the 12 canonical Axis A (stroke group: `mild_stroke` = NIHSS 0-4 /
+`modsev_stroke` = NIHSS >= 5) x Axis B (MoCA stratum: `moca22_25` / `moca18_21` / `moca12_17`) x
+`phase` (subacute/chronic) strata so `stratum` is always informative and non-empty. The earlier
+3 x 2 x 2 names (NIHSS mild/moderate/severe x mild_vci/major_vci x phase) still work with --stratum.
 
 Examples:
   python -B profile_translator/tools/generate_profiles.py
   python -B profile_translator/tools/generate_profiles.py --n 3 --seed 20261215 --out-dir output
-  python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_major_vci --out-dir output
+  python -B profile_translator/tools/generate_profiles.py --n 2 --stratum modsev_stroke_moca18_21 --out-dir output
   python -B profile_translator/tools/generate_profiles.py --n 12 --persona-mode local --out-dir output/offline_12
 """
 from __future__ import annotations
@@ -44,14 +45,29 @@ from core.translator import (SECTION_KEYS, TranslationError, atomic_write_bytes,
 SEVERITIES = ("mild", "moderate", "severe")
 VCI_LEVELS = ("mild_vci", "major_vci")
 PHASES = ("subacute", "chronic")
-CELLS_12 = tuple((s, v, p) for s in SEVERITIES for v in VCI_LEVELS for p in PHASES)
-CELL_BY_12_ID = {f"{s}_stroke_{v}_{p}": (s, v, p) for s, v, p in CELLS_12}
+# Default strata since 2026-12-18: stroke group (2) x MoCA stratum (3) x phase (2) = 12 cells.
+#   Stroke group: mild = index NIHSS 0-4; modsev = index NIHSS >= 5, written into the quota as NIHSS 5-15 and
+#   NIHSS >= 16 in a fixed 7:3 mix. MoCA strata are screening-score strata, not a diagnostic grading: 22-25 and
+#   18-21 are mild VCI, 12-17 is major VCI (12 is the rehab_eligible MoCA floor; the explicit lock keeps the
+#   stratum at 12-17 under clinical_spectrum as well). Cut-offs and their sources are in
+#   synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml.
+STROKE_GROUPS = ("mild", "modsev")
+MOCA_STRATA = {
+    "moca22_25": "cognition.overall: mild_vci, cognition.moca: '>=22'",
+    "moca18_21": "cognition.overall: mild_vci, cognition.moca: '<=21'",
+    "moca12_17": "cognition.overall: major_vci, cognition.moca: '>=12'",
+}
+MODSEV_SEVERE_TENTHS = 3  # share of NIHSS >= 16 among the modsev profiles of a quota, in tenths
+CELLS_12 = tuple((g, m, p) for g in STROKE_GROUPS for m in MOCA_STRATA for p in PHASES)
+# Earlier 3 x 2 x 2 design (NIHSS severity x VCI level x phase); its names remain valid for --stratum.
+LEGACY_CELLS_12 = tuple((s, v, p) for s in SEVERITIES for v in VCI_LEVELS for p in PHASES)
+CELL_BY_12_ID = {f"{a}_stroke_{b}_{p}": (a, b, p) for a, b, p in CELLS_12 + LEGACY_CELLS_12}
 CELLS_BY_6_ID: dict[str, list[tuple[str, str, str]]] = {}
+for _a, _b, _p in CELLS_12 + LEGACY_CELLS_12:
+    CELLS_BY_6_ID.setdefault(f"{_a}_stroke_{_b}", []).append((_a, _b, _p))
 for _s in SEVERITIES:
     for _v in VCI_LEVELS:
-        _pair = [(_s, _v, "subacute"), (_s, _v, "chronic")]
-        CELLS_BY_6_ID[f"{_s}_stroke_{_v}"] = _pair
-        CELLS_BY_6_ID[f"a_{_s}__b_{_v}"] = _pair
+        CELLS_BY_6_ID[f"a_{_s}__b_{_v}"] = CELLS_BY_6_ID[f"{_s}_stroke_{_v}"]
 
 
 def has_full_evidence_generator(generator_script: Path = GENERATOR_SCRIPT) -> bool:
@@ -60,18 +76,54 @@ def has_full_evidence_generator(generator_script: Path = GENERATOR_SCRIPT) -> bo
 
 
 def parse_stratum_spec(stratum: str) -> list[tuple[str, str, str]]:
-    """Resolve a 6-cell Axis A x Axis B name or 12-cell name into canonical (severity, vci, phase) tuple(s)."""
+    """Resolve a 6-cell Axis A x Axis B name or 12-cell name into canonical (axis A, axis B, phase) tuple(s)."""
     norm = stratum.strip().lower().replace("-", "_")
     norm = re.sub(r"_+", "_", norm)
     if norm in CELL_BY_12_ID:
         return [CELL_BY_12_ID[norm]]
     if norm in CELLS_BY_6_ID:
         return list(CELLS_BY_6_ID[norm])
-    valid_6 = ", ".join(f"{s}_stroke_{v}" for s in SEVERITIES for v in VCI_LEVELS)
+    valid_6 = ", ".join(f"{g}_stroke_{m}" for g in STROKE_GROUPS for m in MOCA_STRATA)
     raise ValueError(
         f"Unknown --stratum {stratum!r}. Expected a 6-cell Axis A x Axis B name ({valid_6}) "
-        "or a 12-cell name ending in _subacute / _chronic (e.g. mild_stroke_major_vci_chronic)."
+        "or a 12-cell name ending in _subacute / _chronic (e.g. modsev_stroke_moca18_21_chronic). "
+        "The earlier severity x VCI names (e.g. mild_stroke_major_vci) are also accepted."
     )
+
+
+def quota_entries(cell_counts: list[tuple[tuple[str, str, str], int]],
+                  rng: random.Random) -> list[tuple[str, int, str]]:
+    """Quota lines (cell id, n, where) for (cell, n) pairs.
+
+    A modsev cell becomes up to two lines with the same id, NIHSS 5-15 and NIHSS >= 16. Three in ten of all
+    modsev profiles in the quota are NIHSS >= 16, spread evenly over the modsev cells, so the mix is not left
+    to chance; a share that does not come out as a whole number is rounded with the seeded `rng`.
+    """
+    modsev = [(cell, k) for cell, k in cell_counts if k > 0 and cell[0] == "modsev" and cell[1] in MOCA_STRATA]
+    target, rest = divmod(MODSEV_SEVERE_TENTHS * sum(k for _, k in modsev), 10)
+    if rest and rng.random() < rest / 10:
+        target += 1
+    severe = {cell: MODSEV_SEVERE_TENTHS * k // 10 for cell, k in modsev}
+    by_remainder = sorted(modsev, key=lambda ck: (-(MODSEV_SEVERE_TENTHS * ck[1] % 10), rng.random()))
+    for cell, _ in by_remainder[:target - sum(severe.values())]:
+        severe[cell] += 1
+
+    out: list[tuple[str, int, str]] = []
+    for (a, b, p), k in cell_counts:
+        if k <= 0:
+            continue
+        cid = f"{a}_stroke_{b}_{p}"
+        if b not in MOCA_STRATA:  # earlier 3 x 2 x 2 design
+            out.append((cid, k, f"stroke.severity: {a}, cognition.overall: {b}, stroke.phase: {p}"))
+            continue
+        tail = f"{MOCA_STRATA[b]}, stroke.phase: {p}"
+        if a == "mild":
+            out.append((cid, k, f"stroke.severity: mild, {tail}"))
+            continue
+        n_severe = severe[(a, b, p)]
+        out.extend((cid, m, f"stroke.severity: {sev}, {tail}")
+                   for sev, m in (("moderate", k - n_severe), ("severe", n_severe)) if m > 0)
+    return out
 
 
 def build_auto_quota_yaml(
@@ -89,20 +141,17 @@ def build_auto_quota_yaml(
     m = len(shuffled)
     base, rem = divmod(n, m)
     lines = [
-        "# Auto-generated Axis A (stroke.severity) x Axis B (cognition.overall) x phase stratified quota",
+        "# Auto-generated Axis A (stroke group) x Axis B (MoCA stratum) x phase stratified quota",
         f"population_mode: {population_mode or 'rehab_eligible'}",
         f"seed: {seed}",
         "cells:",
     ]
-    for idx, (s, v, p) in enumerate(shuffled):
-        cell_n = base + (1 if idx < rem else 0)
-        if cell_n <= 0:
-            continue
-        cid = f"{s}_stroke_{v}_{p}"
+    cell_counts = [(cell, base + (1 if idx < rem else 0)) for idx, cell in enumerate(shuffled)]
+    for cid, k, where in quota_entries(cell_counts, rng):
         lines.extend([
             f"  - id: {cid}",
-            f"    n: {cell_n}",
-            f"    where: {{stroke.severity: {s}, cognition.overall: {v}, stroke.phase: {p}}}",
+            f"    n: {k}",
+            f"    where: {{{where}}}",
         ])
     return "\n".join(lines) + "\n"
 
@@ -478,7 +527,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--out-dir", "--out-root", dest="out_dir", type=Path, default=None,
                     help="Output root folder containing synthetic/ and translated/ subfolders (default: output/).")
     ap.add_argument("--stratum", type=str, default=None,
-                    help="Target a specific Axis A x Axis B stratum (e.g. mild_stroke_major_vci or mild_stroke_major_vci_chronic).")
+                    help="Target a specific Axis A x Axis B stratum (e.g. modsev_stroke_moca18_21 or mild_stroke_moca12_17_chronic; "
+                         "the earlier names such as mild_stroke_major_vci are still accepted).")
     ap.add_argument("--persona-mode", choices=("llm", "local", "check", "draft"), default="llm",
                     help="Narrative completion mode for all 13 mandatory narrative fields including Section 3.8 (default: llm).")
     group = ap.add_mutually_exclusive_group()

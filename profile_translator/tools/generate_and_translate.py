@@ -1,8 +1,10 @@
 """One command: generate N stratum-balanced synthetic PSCI profiles, then translate them with profile_translator.
 
-Strata = index-stroke severity (mild / moderate / severe) x VCI level (mild / major) x phase (subacute / chronic)
-= 12 cells, the same cell names that synthetic_profile_generator writes into stratum.cell. N must be a multiple
-of 12; every cell gets exactly N / 12 profiles (exact rejection sampling inside the generator).
+Strata = stroke group (mild_stroke: index NIHSS 0-4 / modsev_stroke: NIHSS >= 5) x MoCA stratum (22-25 / 18-21 /
+12-17) x phase (subacute / chronic) = 12 cells, the same cells as tools/generate_profiles.py and
+synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml. N must be a multiple of 12; every cell gets
+exactly N / 12 profiles (exact rejection sampling inside the generator). A batch started with the earlier
+severity x VCI x phase quota cannot be resumed with this version.
 
 Run from the LLM Study workspace root:
   python -B profile_translator/tools/generate_and_translate.py --n 12 --persona-mode local --emit-instances
@@ -21,6 +23,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -28,18 +31,18 @@ from pathlib import Path
 WORKSPACE = Path(__file__).resolve().parents[2]
 GENERATOR = WORKSPACE / "synthetic_profile_generator" / "synthetic.py"
 TRANSLATOR = WORKSPACE / "profile_translator" / "translate.py"
-SEVERITY = ("mild", "moderate", "severe")
-VCI = ("mild_vci", "major_vci")
-PHASE = ("subacute", "chronic")
-CELLS = [(s, v, p) for s in SEVERITY for v in VCI for p in PHASE]
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from generate_profiles import CELLS_12, quota_entries  # noqa: E402  (one definition of the 12 cells for both tools)
+
+CELLS = list(CELLS_12)
 
 
 def quota_yaml(per_cell: int, seed: int, population_mode: str) -> str:
-    lines = ["# Severity (NIHSS band at onset) x VCI level x phase; every cell has the same n.",
+    lines = ["# Stroke group (index NIHSS 0-4 / >= 5) x MoCA stratum (22-25 / 18-21 / 12-17) x phase; every cell has the same n.",
              f"population_mode: {population_mode}", f"seed: {seed}", "cells:"]
-    for s, v, p in CELLS:
-        lines += [f"  - id: {s}_stroke_{v}_{p}", f"    n: {per_cell}",
-                  f"    where: {{stroke.severity: {s}, cognition.overall: {v}, stroke.phase: {p}}}"]
+    for cid, k, where in quota_entries([(cell, per_cell) for cell in CELLS], random.Random(seed)):
+        lines += [f"  - id: {cid}", f"    n: {k}", f"    where: {{{where}}}"]
     return "\n".join(lines) + "\n"
 
 
@@ -136,7 +139,7 @@ def main(argv=None) -> int:
 
     files = sorted(p for p in prof_dir.glob("*.json") if p.is_file())
     counts = collections.Counter(json.loads(p.read_text(encoding="utf-8"))["stratum"]["cell"] for p in files)
-    expected = {f"{s}_stroke_{v}_{p}": per_cell for s, v, p in CELLS}
+    expected = {f"{a}_stroke_{b}_{p}": per_cell for a, b, p in CELLS}
     if dict(counts) != expected:
         sys.exit(f"stratum counts differ from the quota: {dict(counts)}")
 

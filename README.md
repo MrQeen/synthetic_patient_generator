@@ -14,7 +14,7 @@ This repository integrates the full two-module pipeline:
 
 1. **[`synthetic_profile_generator/`](synthetic_profile_generator/README.md) — Full 5-Layer Evidence-Anchored DAG Generator (`v2.0.1`)**
    - Samples structured 7-block PSCI clinical skeletons (`1_basic_info` through `7_self_perception`) from [`evidence_bank.yaml`](synthetic_profile_generator/evidence_bank.yaml) with explicit Tier 1–4 literature/aggregate provenance (`rehab_eligible` and `clinical_spectrum` population priors).
-   - Supports **12-cell Axis A (`stroke.severity`) × Axis B (`cognition.overall`) × `stroke.phase` stratified quota sampling** (default in the one-click pipeline), custom quota presets ([`presets/`](synthetic_profile_generator/presets/)), exact conditional posterior rejection sampling (`query` with `--where` locks), and unconstrained population sampling (`--mode natural`).
+   - Supports **12-cell Axis A (stroke group: index NIHSS 0–4 vs ≥ 5) × Axis B (MoCA stratum: 22–25 / 18–21 / 12–17) × `stroke.phase` stratified quota sampling** (default in the one-click pipeline), custom quota presets ([`presets/`](synthetic_profile_generator/presets/)), exact conditional posterior rejection sampling (`query` with `--where` locks), and unconstrained population sampling (`--mode natural`).
    - Enforces **Gate 1** clinical coherence rules (`G1.1`–`G1.11`, e.g., lesion laterality vs. hemiparesis/aphasia, VICCCS domain-to-MoCA/IADL alignment, mild-stroke major-VCI causal pathways), optional **Gate 2** non-identity screening, and optional **Stage 2** deterministic/LLM persona instantiation ([`persona_exemplars.yaml`](synthetic_profile_generator/persona_exemplars.yaml), `P2.1`–`P2.7`).
 2. **[`profile_translator/`](profile_translator/README.md) — Clinical Dictionary + Mandatory Section 3.8 Narrative & Agenda Translator (`v0.1.0`)**
    - Translates all 32 categorical clinical fields into natural actor/clinician English via a **105-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA), and strips internal Stage-1 sampling hints (`7_self_perception.salient_bottleneck_hints`) from the translated output.
@@ -118,23 +118,34 @@ In clinical post-stroke cognitive impairment (PSCI) cohorts, **acute index-strok
 - **Mild stroke with Major VCI (`mild_stroke_major_vci`):** A patient with a mild acute motor/NIHSS presentation can still develop Major VCI (post-stroke dementia level) through clinically established pathways enforced by **Gate 1 rule `G1.11`**—specifically recurrent stroke (`recurrent_stroke`), cumulative subcortical small-vessel disease (`subcortical_svd`), a strategic thalamic or medial-temporal infarct (`strategic_infarct`), or low pre-stroke cognitive reserve (`low_cognitive_reserve`).
 - **Severe stroke with Mild VCI (`severe_stroke_mild_vci`):** Conversely, a patient with a severe acute focal deficit can remain at the Mild VCI level when key language/executive networks and cognitive reserve are relatively preserved.
 
-If you sample unconditionally (`--mode natural`), draws cluster in modal combinations and leave `stratum.locks` empty. Therefore, `generate_profiles.py` (and both one-click launchers) **defaults to 12-cell stratified quota sampling** across **3 stroke severities (`mild`, `moderate`, `severe`) × 2 cognitive statuses (`mild_vci`, `major_vci`) × 2 recovery phases (`subacute`, `chronic`)**, using exact conditional rejection sampling in the 5-layer DAG so **every patient in both `synthetic/` and `translated/` carries an explicit, non-empty `stratum`**:
+If you sample unconditionally (`--mode natural`), draws cluster in modal combinations and leave `stratum.locks` empty. Therefore, `generate_profiles.py` (and both one-click launchers) **defaults to 12-cell stratified quota sampling** across **2 stroke groups × 3 MoCA strata × 2 recovery phases (`subacute`, `chronic`)**, using exact conditional rejection sampling in the 5-layer DAG so **every patient in both `synthetic/` and `translated/` carries an explicit, non-empty `stratum`**:
+
+| Axis | Stratum | Definition |
+|---|---|---|
+| A, stroke group | `mild_stroke` | Index NIHSS 0–4 |
+| A, stroke group | `modsev_stroke` | Index NIHSS ≥ 5, written into the quota as NIHSS 5–15 and NIHSS ≥ 16 in a fixed 7:3 mix |
+| B, MoCA stratum | `moca22_25` | MoCA 22–25, `mild_vci` |
+| B, MoCA stratum | `moca18_21` | MoCA 18–21, `mild_vci` |
+| B, MoCA stratum | `moca12_17` | MoCA 12–17, `major_vci` (12 is the `rehab_eligible` MoCA floor) |
+
+The MoCA strata are screening-score strata, not a diagnostic grading. `stroke_severity` (three NIHSS bands) and `cognitive_status` (mild / major VCI) stay in every `stratum` as descriptive fields. The cut-offs and their clinical sources are listed in [`presets/quota_2x3x2_moca_strata.yaml`](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml). This design replaced the earlier 3 stroke severities × 2 cognitive statuses × 2 phases default on 2026-12-18; the earlier cell names (e.g. `mild_stroke_major_vci`) remain valid for `--stratum`.
 
 ```json
 "stratum": {
-  "cell": "mild_stroke_major_vci_chronic",
-  "stroke_severity": "mild",
-  "cognitive_status": "major_vci",
+  "cell": "modsev_stroke_moca18_21_chronic",
+  "stroke_severity": "moderate",
+  "cognitive_status": "mild_vci",
   "phase": "chronic",
   "locks": [
-    "2_stroke_severity_course.nihss_severity=mild",
-    "3_cognition.overall_vci=major_vci",
+    "2_stroke_severity_course.nihss_severity=moderate",
+    "3_cognition.overall_vci=mild_vci",
+    "3_cognition.moca_total<=21",
     "2_stroke_severity_course.phase=chronic"
   ]
 }
 ```
 
-*(Even when `--mode natural`, `--where`, or legacy Stage-1 files are used, `enrich_stratum()` derives `stroke_severity`, `cognitive_status`, `phase`, and canonical `cell` directly from the profile so `stratum` is never blank.)*
+*(Even when `--mode natural`, `--where`, or legacy Stage-1 files are used, `enrich_stratum()` derives `stroke_severity`, `cognitive_status`, `phase`, and canonical `cell` directly from the profile so `stratum` is never blank; that derived `cell` keeps the severity × VCI × phase form, e.g. `moderate_stroke_mild_vci_chronic`.)*
 
 ### Targeting Specific Strata, Generating `N` Patients, & DAG Queries
 
@@ -145,17 +156,22 @@ Both launchers (`run_generate_profile.bat` / `run_generate_profile.command`) and
 .\run_generate_profile.bat --n 5
 ./run_generate_profile.command --n 5
 
-# Balanced 12-patient cohort covering all 12 (3 stroke_severity × 2 cognitive_status × 2 phase) strata (1 per cell)
+# Balanced 12-patient cohort covering all 12 (2 stroke groups × 3 MoCA strata × 2 phases) strata (1 per cell)
 python -B profile_translator/tools/generate_profiles.py --n 12 --seed 20261215 --out-dir output/balanced_12
 
 # Target a specific 6-cell Axis A × Axis B combination (automatically balances subacute / chronic):
-#   Choices: mild_stroke_mild_vci, mild_stroke_major_vci,
-#            moderate_stroke_mild_vci, moderate_stroke_major_vci,
-#            severe_stroke_mild_vci, severe_stroke_major_vci
-python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_major_vci --seed 101 --out-dir output/mild_major
+#   Choices: mild_stroke_moca22_25, mild_stroke_moca18_21, mild_stroke_moca12_17,
+#            modsev_stroke_moca22_25, modsev_stroke_moca18_21, modsev_stroke_moca12_17
+#   (the earlier names, e.g. mild_stroke_major_vci or severe_stroke_mild_vci, are still accepted)
+python -B profile_translator/tools/generate_profiles.py --n 2 --stratum mild_stroke_moca12_17 --seed 101 --out-dir output/mild_moca12_17
 
-# Target an exact 12-cell stratum (locking stroke severity, cognitive status, AND recovery phase)
-python -B profile_translator/tools/generate_profiles.py --n 1 --stratum severe_stroke_mild_vci_subacute --out-dir output/custom_cell
+# Target an exact 12-cell stratum (locking stroke group, MoCA stratum, AND recovery phase)
+python -B profile_translator/tools/generate_profiles.py --n 1 --stratum modsev_stroke_moca22_25_subacute --out-dir output/custom_cell
+
+# Full 120-patient quota of the default design (12 cells × 10; each modsev cell = 7 × NIHSS 5–15 + 3 × NIHSS ≥ 16)
+python -B profile_translator/tools/generate_profiles.py \
+  --quota-file synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml \
+  --out-dir output/moca_strata_120
 
 # Use the 3×2 backbone quota preset (explicitly splits mild_stroke_major_vci into recurrent & strategic-infarct pathways)
 python -B profile_translator/tools/generate_profiles.py \
@@ -208,9 +224,9 @@ python -B profile_translator/translate.py \
 | `--seed SEED` | random 9-digit | Integer seed for reproducible DAG sampling and stratum shuffling |
 | `--out-dir DIR` (`--out-root`) | `output/` | Output root directory containing strictly `synthetic/` and `translated/` |
 | `--out FILE` | none | Explicit `.json` path for a **single** translated patient (`--n 1` only) |
-| `--stratum NAME` | 12-cell auto | Target a 6-cell Axis A × Axis B stratum (e.g., `mild_stroke_major_vci`) or 12-cell stratum (`..._subacute` / `..._chronic`) |
+| `--stratum NAME` | 12-cell auto | Target a 6-cell Axis A × Axis B stratum (e.g., `modsev_stroke_moca18_21`) or 12-cell stratum (`..._subacute` / `..._chronic`); the earlier severity × VCI names are still accepted |
 | `--mode {quota,query,natural}` | `quota` (12-cell) | Sampling mode; pass `--mode natural` for unconstrained epidemiological sampling |
-| `--quota-file YAML` | none | Custom quota YAML preset (e.g., `synthetic_profile_generator/presets/quota_3x2_backbone.yaml`) |
+| `--quota-file YAML` | none | Custom quota YAML preset (e.g., `synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml` or `quota_3x2_backbone.yaml`) |
 | `--where EXPR [EXPR ...]` | none | 5-layer DAG conditional locks (e.g., `stroke.phase=chronic`, `basic.age>=65`) |
 | `--cognition {mild,major}` | none | Shorthand conditional lock for `cognition.overall=mild_vci` or `major_vci` |
 | `--population-mode {rehab_eligible,clinical_spectrum}` | `rehab_eligible` | 5-layer DAG population eligibility & TYB mixture prior |
@@ -452,15 +468,15 @@ synthetic_patient_generator/
 │   ├── render_prompts.py            # Offline role-prompt renderer & dictionary check
 │   ├── evidence_bank.yaml           # Tier 1-4 clinical parameter bank
 │   ├── persona_exemplars.yaml       # Stage-2 authoring exemplars
-│   ├── presets/                     # quota_3x2_backbone.yaml, quota_diverse_10.yaml
+│   ├── presets/                     # quota_2x3x2_moca_strata.yaml, quota_3x2_backbone.yaml, quota_diverse_10.yaml
 │   ├── engine/                      # dag_sampler, distributions, validators, exporters, diagnostics
-│   └── tests/                       # 85 unit & statistical validation tests
+│   └── tests/                       # 86 unit & statistical validation tests
 └── profile_translator/              # Clinical dictionary & mandatory-3.8 translator (v0.1.0)
     ├── translate.py                 # Translator CLI (--clean-dir, --patients-only, --check-coverage)
     ├── tools/generate_profiles.py   # End-to-end two-folder (synthetic/ & translated/) generator
     ├── core/                        # bundle.py, translator.py, renderer.py, persona.py, agenda.py
     ├── spec/                        # 105-entry dictionary, 64-leaf field routing, scenarios
-    └── tests/                       # 82 offline unit & mock-transport tests
+    └── tests/                       # 83 offline unit & mock-transport tests
 ```
 
 Run the complete verification suites offline (0 real API calls, 0 network requests):

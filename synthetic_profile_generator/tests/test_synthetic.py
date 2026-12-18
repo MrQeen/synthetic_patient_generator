@@ -260,10 +260,13 @@ class TestSamplingModes(unittest.TestCase):
     def test_locked_backbone_conditions_upstream(self):
         """Locking [3] major VCI must shift unlocked [1]/[2] parents (exact conditioning, not do())."""
         locks = parse_conditions(["cognition.overall=major_vci"])
-        major, _ = generate(BANK, [("q", locks, 400)], seed=12, population_mode="clinical_spectrum")
-        nat, _ = generate(BANK, [("n", {}, 400)], seed=12, population_mode="clinical_spectrum")
+        # The recurrent share rises by about 0.10 under the lock (mean of 20 seeds x 1,200 draws, the same before and
+        # after the 2026-12-18 MoCA sampling change). With 400 draws and a 0.08 margin this check failed for 6 of 20
+        # seeds even before that change, so it now uses 1,200 draws and a 0.05 margin.
+        major, _ = generate(BANK, [("q", locks, 1200)], seed=12, population_mode="clinical_spectrum")
+        nat, _ = generate(BANK, [("n", {}, 1200)], seed=12, population_mode="clinical_spectrum")
         rec = lambda ps: sum(p["2_stroke_severity_course"]["recurrence"] == "recurrent" for p in ps) / len(ps)  # noqa: E731
-        self.assertGreater(rec(major), rec(nat) + 0.08)
+        self.assertGreater(rec(major), rec(nat) + 0.05)
         self.assertGreater(statistics.fmean(p["1_basic_info"]["age"] for p in major),
                            statistics.fmean(p["1_basic_info"]["age"] for p in nat))
 
@@ -782,6 +785,23 @@ MOCA_STRATA = {"moca22_25": (22, 25, "mild_vci"), "moca18_21": (18, 21, "mild_vc
 
 
 class TestMocaStrataQuota(unittest.TestCase):
+    def test_moca_is_truncated_to_the_band_without_edge_heaping(self):
+        """Joint redraw of (domain pattern, noise): scores stay in the band and no longer pile up on its edges.
+
+        With a single draw clipped to the band, 17 took about half of the major-VCI band and 25 about half of
+        MoCA 22-25."""
+        major, _ = generate(BANK, [("major", parse_conditions(["cognition.overall=major_vci"]), 400)], seed=11)
+        mild, _ = generate(BANK, [("mild", parse_conditions(["cognition.overall=mild_vci"]), 400)], seed=12)
+        floor = BANK.modes["rehab_eligible"]["eligibility"]["moca_floor"]
+        major_scores = [p["3_cognition"]["moca_total"] for p in major]
+        mild_scores = [p["3_cognition"]["moca_total"] for p in mild]
+        self.assertTrue(all(floor <= s <= 17 for s in major_scores))
+        self.assertTrue(all(18 <= s <= 25 for s in mild_scores))
+        self.assertLess(major_scores.count(17) / len(major_scores), 0.30)
+        self.assertLess(mild_scores.count(25) / len(mild_scores), 0.25)
+        self.assertLess(mild_scores.count(18) / len(mild_scores), 0.15)
+        self.assertEqual(set(major_scores), set(range(floor, 18)))
+
     def test_quota_2x3x2_moca_strata_preset(self):
         """Stroke group (2) x MoCA stratum (3) x phase (2): 12 cells x 10, each modsev cell 7 moderate + 3 severe."""
         spec, plan = synthetic.load_quota(QUOTA_MOCA_STRATA)

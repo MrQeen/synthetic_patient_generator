@@ -820,8 +820,7 @@ class DagSampler:
                      "2_stroke_severity_course.hemisphere_archetype", "2_stroke_severity_course.strategic_location",
                      "1_basic_info.age", "1_basic_info.education_years"],
             extra_specs=[rule_spec["anchor"]], locked=bool(lock)))
-        self._sample_domains(ctx)
-        self._sample_moca(ctx)
+        self._sample_domains_and_moca(ctx)
 
         spec = self._components("cognition.trajectory", self._phase_key(ctx))[0][1]
         row = dict(spec["probs"] if "probs" in spec else spec["table"][b2["phase"]])
@@ -920,10 +919,15 @@ class DagSampler:
                 effects=[e for e in effs if e["covariate"] in ("major_vci", f"archetype={arch}&domain={d}")],
                 extra_specs=[level_spec, cons_spec], locked=bool(lock)))
 
-    def _sample_moca(self, ctx):
-        rng, B = ctx.rng, "3_cognition"
+    MOCA_JOINT_MAX_TRIES = 2000
+
+    def _moca_terms(self, ctx):
+        """Deterministic parts of the MoCA synthesis for the current domain pattern.
+
+        Returns (spec, slope_spec, burden, reserve, lo, hi), where [lo, hi] is the VCI band from the evidence bank.
+        The population-mode MoCA floor stays an eligibility rule (Gate 1 G1.7, full redraw) and is not applied here."""
         spec = self.bank.params["cognition.moca_synthesis"]["prior"]
-        c = ctx.profile[B]
+        c = ctx.profile["3_cognition"]
         edu = ctx.profile["1_basic_info"]["education_years"]
         burden = sum(spec["penalty"][c["domains"][d]] for d in DOMAINS)
         slope_spec = self.bank.params["cognition.moca_synthesis"].get("reserve_age50_plus")
@@ -931,18 +935,62 @@ class DagSampler:
             slope_spec = None
         slope = (slope_spec or spec)["reserve_per_year"]
         reserve = max(-spec["reserve_cap"], min(spec["reserve_cap"], slope * (edu - spec["reserve_centre"])))
-        nz = spec["noise"]
         lo, hi = spec["band"][c["overall_vci"]]
+        return spec, slope_spec, burden, reserve, lo, hi
+
+    def _moca_raw(self, ctx, spec, burden, reserve):
+        nz = spec["noise"]
+        noise = TruncatedNormal(nz["mean"], nz["sd"], nz["low"], nz["high"]).sample(ctx.rng)
+        return round(spec["ceiling"] - burden + reserve + noise)
+
+    def _sample_domains_and_moca(self, ctx):
+        """Draw the domain pattern and the MoCA total jointly, by rejection against the VCI band.
+
+        The MoCA total is derived from the five-domain burden, so a domain pattern whose implied score cannot fall
+        inside the band of its VCI level is not a valid draw. Until 2026-12-18 the score was drawn once and clipped
+        to the band, which piled scores up on the band edges (25 took about half of MoCA 22-25 and 17 about half of
+        MoCA 12-17 in the stratified quota). Here the whole (domain pattern, noise) pair is redrawn while the score
+        falls outside the band, which is the exact conditional distribution given the VCI level, and nothing is
+        clipped."""
+        first = None
+        for _ in range(self.MOCA_JOINT_MAX_TRIES):
+            self._sample_domains(ctx)
+            spec, _, burden, reserve, lo, hi = self._moca_terms(ctx)
+            raw = self._moca_raw(ctx, spec, burden, reserve)
+            if lo <= raw <= hi:
+                first = int(raw)
+                break
+        else:
+            raise Restart("3_cognition.moca_total:band")
+        self._sample_moca(ctx, first=first)
+
+    def _sample_moca(self, ctx, first=None):
+        """Set ``moca_total`` for the current domain pattern.
+
+        ``first`` is the score already accepted by ``_sample_domains_and_moca``. Without it (Gate 1 local redraw
+        of module 3.moca) only the noise is redrawn for the fixed domain pattern."""
+        B = "3_cognition"
+        c = ctx.profile[B]
+        spec, slope_spec, burden, reserve, lo, hi = self._moca_terms(ctx)
+        pending = [first]
 
         def moca_sampler():
-            noise = TruncatedNormal(nz["mean"], nz["sd"], nz["low"], nz["high"]).sample(rng)
-            raw = spec["ceiling"] - burden + reserve + noise
-            return int(min(hi, max(lo, round(raw))))
+            if pending[0] is not None:
+                value, pending[0] = pending[0], None
+                return value
+            # Truncate rather than clip: redraw the noise while the score falls outside the VCI band. The domain
+            # pattern was accepted with a score inside the band, so the clip below is a last resort only.
+            raw = None
+            for _ in range(200):
+                raw = self._moca_raw(ctx, spec, burden, reserve)
+                if lo <= raw <= hi:
+                    return int(raw)
+            return int(min(hi, max(lo, raw)))
         moca, locked = self._draw_cont(ctx, f"{B}.moca_total", moca_sampler)
         self._set(ctx, f"{B}.moca_total", moca, self._prov_entry(
             "cognition.moca_synthesis", [(1.0, spec)],
-            f"{spec['ceiling']} - domain burden ({burden:g}) + reserve ({reserve:+.2f}) + TruncatedNormal noise, "
-            f"clipped to {c['overall_vci']} band [{lo}, {hi}]",
+            f"{spec['ceiling']} - domain burden ({burden:g}) + reserve ({reserve:+.2f}) + TruncatedNormal noise; "
+            f"domain pattern and noise redrawn jointly until the score lies in the {c['overall_vci']} band [{lo}, {hi}]",
             parents=[f"{B}.domains", "1_basic_info.education_years", "1_basic_info.age", f"{B}.overall_vci"],
             extra_specs=[slope_spec] if slope_spec else [], locked=locked))
 

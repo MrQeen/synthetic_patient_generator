@@ -1984,8 +1984,10 @@ parameters:
       source: EXPERT_PRIOR
       tier: 4
       expert_review_required: true
-      note: MoCA = ceiling - sum(domain penalties) + reserve adjustment + bounded noise, then clipped to the VCI band. TYB
-        mild-range anchor (22.8 +/- 2.2, Tier 3) is used as a calibration target in diagnostics, not as a sampling input.
+      note: MoCA = ceiling - sum(domain penalties) + reserve adjustment + bounded noise, truncated to the VCI band. Since
+        2026-12-18 the domain pattern and the noise are redrawn jointly while the score falls outside the band, so
+        scores are no longer clipped onto the band edges. TYB mild-range anchor (22.8 +/- 2.2, Tier 3) is used as a
+        calibration target in diagnostics, not as a sampling input.
       ceiling: 29
       penalty:
         none: 0.0

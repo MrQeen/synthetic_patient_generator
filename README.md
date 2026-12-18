@@ -470,7 +470,7 @@ synthetic_patient_generator/
 │   ├── persona_exemplars.yaml       # Stage-2 authoring exemplars
 │   ├── presets/                     # quota_2x3x2_moca_strata.yaml, quota_3x2_backbone.yaml, quota_diverse_10.yaml
 │   ├── engine/                      # dag_sampler, distributions, validators, exporters, diagnostics
-│   └── tests/                       # 86 unit & statistical validation tests
+│   └── tests/                       # 87 unit & statistical validation tests
 └── profile_translator/              # Clinical dictionary & mandatory-3.8 translator (v0.1.0)
     ├── translate.py                 # Translator CLI (--clean-dir, --patients-only, --check-coverage)
     ├── tools/generate_profiles.py   # End-to-end two-folder (synthetic/ & translated/) generator

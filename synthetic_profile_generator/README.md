@@ -37,9 +37,13 @@ The [dictionary coverage check](render_prompts.py) verifies all **105 phrases ac
 
 The [score templates](engine/prompt_scales.py) distinguish NIHSS at stroke onset, current mRS and MoCA at screening. Empty narrative slots and fields used only to control sampling are omitted. With `--with-persona`, the nine narrative slots enter their assigned sections. Additional persona details such as daily routines are available in the case JSON. The [patient template](prompt_assets/patient_template.txt), [therapist template](prompt_assets/therapist_template.txt) and [scenario files](prompt_assets/scenarios/) supply the role instructions and activity. An unknown value for a dictionary field raises an error naming the field and value.
 
-## Reproducibility
+## Consistency checks and reproducibility
 
-The bundled generator and evidence bank are v2.0.1. Sampling uses the supplied seed. The default persona backend and role renderer are deterministic. The same batch, scenario and assets reproduce the prompt files byte for byte. To generate role prompts use `--role-prompts-dir`. The older `--emit-prompts-dir` writes instructions for constructing a persona and serves a separate purpose.
+Gate 1 applies 15 groups of rules to each generated profile. The [project overview](../README.md#profile-consistency-update-2026-12-25) describes the changes to daily activities, language, attention and physical assistance. These are modelling assumptions for synthetic cases. In particular, mRS 0 is excluded, and major VCI requires mRS ≥ 3 under the combined rules.
+
+The evidence bank and generator still report `v2.0.1`. Pin the **Git commit** as well as the seed, population mode, quota or query and settings when reproducing a run. Changing the sampling rules can change the profiles drawn with an old seed. Given a saved batch, the same scenario and the same assets, the offline role renderer produces identical prompt files.
+
+Use `--role-prompts-dir` for role prompts. The older `--emit-prompts-dir` writes instructions for constructing a persona.
 
 The case JSON contains an ID, its sampling stratum, seven clinical blocks and optional personal narrative details. Batch files also record sampling settings, including the seed. Each prompt export includes a `manifest.json` with the case and scenario IDs, activity category, mode, maximum rounds and the SHA-256 hashes of both role texts. These hashes cover the UTF-8 file bytes with LF line endings. Identical exports may be rerun in place. Use a separate directory for a different batch or scenario because case IDs restart in each batch.
 
@@ -52,15 +56,12 @@ The tests run on synthetic fixtures. The optional comparison with archived sourc
 
 ## 中文生成器说明
 
-以下技术说明沿用 v2.0.0 的抽样架构，已更新导出格式。当前参数见本目录的 `evidence_bank.yaml` 和 `engine/`。上面的英文示例可用于复现 v2.0.1 的离线角色提示词。
+生成器和证据库的版本号均为 `v2.0.1`。2026-12-25 的修订调整了抽样和一致性检查。复现实验时请同时记录 Git 提交号、种子、人群模式和配额或查询条件，保存原始 JSON。相同种子在不同提交中可能生成不同档案。
 
-版本 2.0.0（2026-12-05）。采用**两阶段解耦架构（Two-Stage Decoupled Pipeline）**：
-- **Stage 1（循证结构化骨架）**：`synthetic.py` + `evidence_bank.yaml`（v2.0.0）按五层逻辑图与 Gate 1/Gate 2 生成纯数值与分类骨架，所有参数均标明 `Tier 1–4` / `rule` 证据来源，自由文本留空。
-- **Stage 2（个人习惯与叙事实例化层）**：`instantiate_persona.py` + `persona_exemplars.yaml`（v1.0.0，与 `evidence_bank.yaml` 严格解耦）在不改动任何 Stage 1 参数的前提下，依据骨架硬约束填充 9 个自由文本槽位、日常作息与习惯、在用笨办法、正念定势与 1 个具体生活锚点事件，并通过 Stage 2 一致性门禁（`P2.1–P2.6`）校验，输出可直接对接 `patient_simulator` 的病例草稿（含 `known_facts` 与 `initial_memories`）以及可选的 LLM few-shot 提示词包。
+- **Stage 1** 由 `synthetic.py` 读取 `evidence_bank.yaml`，按[五层结构](docs/PSCI_two_stage_pipeline_diagram_v2_20261205.svg)生成七个板块的数值和分类字段，保留空白叙事字段。所有抽样模式都会执行 Gate 1。Gate 2 仅在指定比对文件时运行。
+- **Stage 2** 由 `instantiate_persona.py` 读取 `persona_exemplars.yaml`，可填充个人经历和日常习惯，执行 `P2.1` 至 `P2.7` 检查。生成完整译文与第 3.8 节时，使用[仓库根目录的离线示例](../README.md#worked-example)。
 
-状态：可运行、已测试；所有合成样本与叙事实例化均未经临床专家人工审签，不对应任何真实参与者。
-
-本模块按 `Output/patient_model_draft_20261205/PSCI_synthetic_profile_logic_diagram_20261205.svg` 的五层逻辑图，生成可复现、不含任何真实参与者逐人数据的卒中后认知障碍（PSCI）合成档案，输出病例 JSON、英文七板块病例卡和 `patient_simulator` 病例草稿。
+这些规则用于合成档案的内部一致性检查，尚需临床专家审阅。
 
 ## 边界
 
@@ -83,7 +84,7 @@ synthetic_profile_generator/
 │   ├── distributions.py            # TruncatedNormal、LogNormalFromIQR、Bernoulli/Categorical、OR logit 偏移、Gaussian Copula
 │   ├── dag_sampler.py              # 五层 DAG 正向与条件抽样、证据库读取、配额/查询解析
 │   ├── validators.py               # Gate 1 临床硬规则；Gate 2 非同一性排重
-│   ├── persona_instantiator.py     # Stage 2 范本检索、确定性模板/LLM 实例化、P2.1-P2.6 一致性校验
+│   ├── persona_instantiator.py     # Stage 2 范本检索、确定性模板/LLM 实例化、P2.1-P2.7 一致性校验
 │   ├── exporters.py                # 病例 JSON、英文病例卡、simulator 草稿和单独的证据溯源表
 │   └── diagnostics.py              # 蒙特卡洛分布核验
 ├── output/
@@ -142,14 +143,14 @@ python synthetic.py --mode quota --quota-file presets/quota_diverse_10.yaml --wi
 - 数值范围：`basic.age>=60 basic.age<=70`、`cognition.moca<=20`
 - 拼错的字段或取值、`stroke.phase=acute`、超出人群资格的锁定（如 rehab_eligible 下 `cognition.verbal_language=severe`）会立即报错。
 
-配额文件格式见 `presets/quota_3x2_backbone.yaml`，每个格子写 `id`、`n` 和 `where`，也可在文件顶部给 `population_mode`、`seed`、`w_tyb`。
+配额文件格式见 `presets/quota_2x3x2_moca_strata.yaml`，每个格子写 `id`、`n` 和 `where`，也可在文件顶部给 `population_mode`、`seed`、`w_tyb`。
 
 ### 12 格配额（2026-12-18 起）
 
 `presets/quota_2x3x2_moca_strata.yaml` 是卒中组（2）× MoCA 层（3）× 分期（2）共 12 格、每格 10 例的配额，也是 `profile_translator/tools/generate_profiles.py` 的默认分层。
 
 - 卒中组：`mild_stroke` 为发病时 NIHSS 0–4；`modsev_stroke` 为 NIHSS ≥ 5，每格固定 7 例 NIHSS 5–15 加 3 例 NIHSS ≥ 16（同一个 `id` 写两行）。
-- MoCA 层：`moca22_25` 和 `moca18_21` 属于 mild_vci，用单侧锁 `cognition.moca: '>=22'` / `'<=21'` 分开；`moca12_17` 属于 major_vci，12 是 rehab_eligible 的 MoCA 下限。MoCA 层是按筛查分数做的分层，不是诊断分级。
+- MoCA 层：`moca22_25` 和 `moca18_21` 属于 mild_vci，用单侧锁 `cognition.moca: '>=22'` / `'<=21'` 分开；`moca12_17` 属于 major_vci，预设显式锁定 `cognition.moca` ≥ 12，因此 `clinical_spectrum` 模式也保留 12 分下限。各层按筛查分数划分，仅用于抽样。
 - 切点的临床依据（含 DOI）写在该文件开头的注释里。原来的 3×2 设计仍可用 `presets/quota_3x2_backbone.yaml`。
 
 ```bash
@@ -172,11 +173,39 @@ python synthetic.py --mode quota --quota-file presets/quota_2x3x2_moca_strata.ya
 - **统计原语**：均值±标准差用截断正态（逆 CDF 精确抽样，不用均匀分布）；中位数(Q1, Q3) 用对数正态，`mu = ln(median)`、`sigma = (ln q3 − ln q1)/(2×0.67449)`；只有总体率和 OR 时用 `logit(p) = logit(p0) + Σ ln(OR_k)·x_k`。
 - **边际保持**：文献患病率是人群平均值，而 OR 项并未以该人群为中心。对 Major VCI 和四项情绪症状，抽样器启动时用固定内部种子做 3,000 次正向抽样，二分求一个截距修正 δ，使人群平均概率等于文献基线。校准信息属于内部抽样记录。
 - **条件抽样**：配额和查询都是精确的拒绝抽样。被锁定且有父节点的分类变量，以 P(锁定值 | 父节点) 的概率接受，否则从 Layer 2 重新抽，因此未锁定的 [1] 和 [2] 子字段服从锁定条件下的后验（测试 `test_locked_backbone_conditions_upstream` 验证：锁定 Major VCI 后复发比例和年龄均上升）。被锁定的根节点直接从截断分布抽。
-- **卒中严重度与认知严重度的关联**（1.2.0）：重度 VCI 对卒中严重度的 OR 为中度 2.4（Tier 4）、重度 5.9（Tier 2，由 OXVASC 1 年痴呆 34.4% vs 8.2% 换算，Pendlebury 2019；切点与本规格不同，属近似）。新增 `strategic_location`（左额颞、左丘脑、右顶叶，Weaver 2021；只用于缺血性卒中，因为 Weaver 2021 合并的是缺血性卒中队列；各病灶类型下的出现率与 OR 3.0 为 Tier 4）。轻度卒中（NIHSS 0–4）后出现重度 VCI 必须至少有一条路径：复发、皮质下小血管病、关键部位梗死、认知储备低（年龄 ≥ 75 或教育 ≤ 6 年，阈值 Tier 4）；四条都没有时 P(重度 VCI) = 0，截距校准时这些抽样计 0，人群总体率仍保持文献值。每份档案的 `3_cognition.major_vci_pathway` 列出重度 VCI 的全部路径（轻度 VCI 为 `not_applicable`）。重度卒中 × 轻度 VCI 不设硬条件（OXVASC 中约三分之二的重度卒中 1 年内未发展为痴呆）。
-- **其他一致性规则**（1.1.0，均为 Tier 4）：发病年龄 ≥ 25 岁（病程按年龄截断）；55 岁以下不以成年子女为主要照护者；独居且无照护者时 mRS ≤ 2、不需躯体协助、无认知 IADL 由他人代办；皮质下小血管病不与重度 NIHSS（> 10）同时出现；右半球可出现左侧空间忽视；mRS 0 无残留体征，mRS ≥ 3 必有运动或平衡体征；重度 VCI 时金钱或用药至少一项由他人代办；中度及以上失语或注意障碍时跟上对话为「需放慢或重复」；「过度担心」需有抑郁或焦虑；rehab_eligible 只含英语使用者、年龄 35–85。
-- **VICCCS 定义的操作化**（Tier 4，需专家确认）：mild_vci 至少一域受损且无重度域；major_vci 至少两域受损且至少一域中度及以上。MoCA 由五域受损等级与教育年限合成，加有界噪声后截断到 mild [18, 25] / major [8, 17]。2026-12-18 起，分数落在区间外时把认知域组合和噪声一起重抽，直到落在所属 VCI 等级的区间内，不再把区间外的分数截到边界上，以免 17 分和 25 分堆积；rehab_eligible 的 MoCA 下限仍按资格规则（G1.7）处理，没有改动。
-- **Gate 1 规则**：G1.1 病灶侧别与偏瘫侧别、失语；G1.2 VCI 等级与四项认知 IADL；G1.3 MoCA 与五域负荷；G1.4 交流的上下限（失语/语言与修复、跟上对话；注意与跟上对话）；G1.5 年龄/退休/功能与返岗；G1.6 排除急性期；G1.7 人群资格（rehab_eligible：mRS ≤ 4、失语 ≤ 中度、语言域 ≤ 中度、MoCA ≥ 12、语言为英语）；G1.8 发病年龄、照护者年龄、独居与协助；G1.9 卒中综合征（小血管病与 NIHSS）、mRS 描述与体征、购物；G1.10 「过度担心」需有情绪症状；G1.11 轻度卒中 × 重度 VCI 必须有路径，关键部位只能出现在缺血性卒中。冲突时重抽最上游的冲突模块及其下游，上限 50 次，之后整份重抽。
-- **Gate 2**：`visit == 1` 且 `role == SS` 的真实行，若性别相同、年龄差 ≤ 1 岁，且教育年限或 MoCA 相同，判为 Too Close，整份丢弃并在同一配额格重抽。
+- **卒中严重度与认知严重度的关联**（1.2.0）：重度 VCI 对卒中严重度的 OR 为中度 2.4（Tier 4）、重度 5.9（Tier 2，由 OXVASC 1 年痴呆 34.4% vs 8.2% 换算，Pendlebury 2019；切点与本规格不同，属近似）。新增 `strategic_location`（左额颞、左丘脑、右顶叶，Weaver 2021；只用于缺血性卒中，因为 Weaver 2021 合并的是缺血性卒中队列；各病灶类型下的出现率与 OR 3.0 为 Tier 4）。轻度卒中（NIHSS 0–4）后出现重度 VCI 必须至少有一条路径：复发、皮质下小血管病、关键部位梗死、认知储备低（年龄 ≥ 75 或教育 ≤ 6 年，阈值 Tier 4）；四条都没有时 P(重度 VCI) = 0，截距校准时这些抽样计 0。最终接受样本中的比例还会受到人群资格与 Gate 1 的影响。每份档案的 `3_cognition.major_vci_pathway` 列出重度 VCI 的全部路径（轻度 VCI 为 `not_applicable`）。重度卒中 × 轻度 VCI 不设硬条件（OXVASC 中约三分之二的重度卒中 1 年内未发展为痴呆）。
+
+### Gate 1 如何处理冲突
+
+[抽样器](engine/dag_sampler.py)先限制候选值，再由[校验器](engine/validators.py)检查完整档案。发现冲突时，程序按规则重抽相关模块及下游字段，或直接重抽整份档案。局部重抽上限为 50 次。
+
+| 规则 | 合成档案的约束 |
+|---|---|
+| G1.1–G1.6 | 检查病灶与体征、VCI 与日常功能、MoCA 与认知域、交流表现及返岗条件，并排除急性期。 |
+| G1.7 | 按人群模式检查资格。`rehab_eligible` 要求 MoCA ≥ 12、mRS ≤ 4，失语和语言域受损至多为中度。具体语言、年龄等条件见 `evidence_bank.yaml` 的 `population_modes`。 |
+| G1.8 | 检查发病年龄、主要照护者、独居与协助需求。 |
+| **G1.9** | 检查卒中表型、mRS、体征及购物能力。mRS ≤ 2 时，理财、用药、预约和购物四项认知性工具性日常生活活动（IADL）均不能由他人代办。`needs_reminders` 与 `done_by_others` 分开编码。 |
+| G1.10–G1.11 | `over_worried` 要有抑郁或焦虑表现。轻型卒中与重度 VCI 并存时须满足至少一条模型路径。 |
+| **G1.12** | 记忆、执行或注意任一域重度受损时，四项 IADL 均不能标为独立。记忆中度受损时，预约和用药不能标为独立。视空间重度受损时，购物须由他人代办。轻度 VCI 的理财和用药不能由他人代办。 |
+| **G1.13** | 语言域中度及以上受损时，模型要求左半球病灶、至少轻度失语、需要放慢或重复，以及至少偶尔出现找词困难或表达修正。 |
+| **G1.14** | 注意重度受损时，排除 `full_session` 的谈话耐力和 `stable` 的话题维持。 |
+| **G1.15** | 本模型排除 mRS 0。首发轻型卒中档案不能同时设为 `moderate_assist` 或 `dependent_physical`。 |
+
+**对查询的影响**
+
+G1.2 要求重度 VCI 档案至少有理财或用药一项由他人代办。结合 G1.9 后，`major_vci` 只能与 mRS ≥ 3 同时出现。这一关系由生成规则决定，不能据此推断真实患者中的关联。程序会提前拒绝 `stroke.mrs=0` 以及 `cognition.overall=major` 与 `"stroke.mrs<=2"` 这类明确冲突的条件。多值条件仍可保留相容选项。
+
+**MoCA 抽样**
+
+程序先根据五个认知域、教育年限和有界噪声计算分数。初次抽样结果落在对应 VCI 分数带之外时，程序一起重抽认知域组合与噪声，减少分数在 17 和 25 的堆积。`mild_vci` 的分数带为 18–25，`major_vci` 为 8–17。`rehab_eligible` 的 12 分下限在 G1.7 单独执行，低于下限时重抽整份档案。`clinical_spectrum` 自然抽样允许 8–11 分，12 格配额则另有分层下限。
+
+**诊断方法**
+
+`--diagnostics 5000` 默认对两种人群模式各检查 5,000 份档案。mRS 的抽样前参考分布按 G1.15 排除 0 分，并在可用范围内重新归一化。请分别查看抽样过程中触发重抽的次数与最终保留档案中的违规数。
+
+### Gate 2
+
+`visit == 1` 且 `role == SS` 的真实行，若性别相同、年龄差 ≤ 1 岁，且教育年限或 MoCA 相同，判为 Too Close，整份丢弃并在同一配额格重抽。
 
 ## 输出
 
@@ -190,8 +219,8 @@ Tier 1 系统综述/荟萃分析/多队列合并值；Tier 2 指南、统计报�
 
 ## 已知局限
 
-- 卒中严重度分布、半球原型比例、关键部位出现率、mRS 条件表、各类 OR 偏移（OXVASC 换算的重度卒中 OR 除外）、Copula 相关系数、交流字段的分层概率都是 Tier 4。
-- OXVASC 的痴呆率来自全体卒中队列，而本生成器只抽 PSCI 患者，所以 clinical_spectrum 下 P(重度 VCI | 重度卒中) 约 45%，高于 34.4%，这是选样不同，不是参数错误。
+- 各参数的证据等级以 `evidence_bank.yaml` 中的具体条目为准。mRS 抽样结合基础概率表和适用人群的分层资料，随后按人群资格、生活支持和 G1.15 限制候选分数。原资料中的比例不能直接解释为最终合成样本的比例。
+- OXVASC 的痴呆率来自全体卒中队列，而本生成器只抽 PSCI 患者，两者的抽样条件不同。`clinical_spectrum` 下的模拟比例应以当前提交及对应诊断结果为准。
 - Major VCI 的基线 0.208 由 AHA/ASA 2023 的两个比例推算；复发的 OR 4.5 由 Pendlebury 2009 报告的比例推算，原文没有报告这个 OR。
 - 返岗率来自 Edwards 2018 的青年卒中综述，只用于法定退休年龄（新加坡 2026-07-01 起为 64 岁，再雇佣年龄 69 岁）以下的人。
 - 合成样本只含 PSCI 患者（至少一域受损），所以各认知域受损比例高于 STROKOG 的全体卒中值；失语总比例低于 Flowers 2016 的急性期/康复期值，因为只有左半球且语言域受损者才会出现失语。

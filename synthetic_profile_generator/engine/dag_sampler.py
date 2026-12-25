@@ -720,13 +720,14 @@ class DagSampler:
                     row["5"] = p5
                     source_specs = [(1., empirical)]
                     break
-        probs = {int(k): v for k, v in row.items() if int(k) <= max_mrs and v > 0}
+        # G1.15 excludes mRS 0 from this synthetic PSCI cohort. Categorical renormalises the remaining mass.
+        probs = {int(k): v for k, v in row.items() if 1 <= int(k) <= max_mrs and v > 0}
         if not probs:
             raise Restart(f"{B}.mrs_current")
         mrs_key, locked = self._draw_cat(ctx, f"{B}.mrs_current", {str(k): v for k, v in probs.items()})
         self._set(ctx, f"{B}.mrs_current", int(mrs_key), self._prov_entry(
             "stroke.mrs_current", source_specs,
-            f"Categorical by NIHSS band x phase, truncated to mRS <= {max_mrs}",
+            f"Categorical by NIHSS band x phase, restricted to 1 <= mRS <= {max_mrs} (G1.15)",
             extra_specs=([p5_spec] if p5_spec else ([spec] if max_mrs >= 5 and source_specs[0][1] is not spec else [])),
             parents=[f"{B}.nihss_severity", f"{B}.nihss_score", f"{B}.subtype", f"{B}.time_since_stroke_months",
                      f"{B}.recurrence", "1_basic_info.living_with_family","1_basic_info.living_with_helper",
@@ -882,7 +883,10 @@ class DagSampler:
                 if rng.random() < p_by_domain[d]:
                     lp = dict(level_probs)
                     if d == "verbal_language":
-                        lp = {k: v for k, v in lp.items() if LEVEL_RANK[k] <= cap}
+                        # G1.13: moderate+ verbal language impairment needs aphasia, which needs a left-hemisphere
+                        # lesion; other archetypes are capped at mild.
+                        d_cap = cap if arch == "left_hemisphere" else min(cap, LEVEL_RANK["mild"])
+                        lp = {k: v for k, v in lp.items() if LEVEL_RANK[k] <= d_cap}
                     levels[d] = Categorical(lp).sample(rng)
                 else:
                     levels[d] = "none"
@@ -1008,12 +1012,14 @@ class DagSampler:
         elif lives_alone:
             row = {k: v for k, v in row.items() if k not in ("moderate_assist", "dependent_physical")} or row
         signs = set(b2.get("residual_physical_signs") or [])
-        if not (signs & validators.MOTOR_OR_ATAXIA_SIGNS):
+        first_mild = b2["nihss_severity"] == "mild" and b2["recurrence"] == "first_ever"
+        if first_mild or not (signs & validators.MOTOR_OR_ATAXIA_SIGNS):  # G1.15 and G1.9
             row = {k: v for k, v in row.items() if k not in ("moderate_assist", "dependent_physical")} or row
         v, locked = self._draw_cat(ctx, f"{B}.need_assistance_level", row)
         self._set(ctx, f"{B}.need_assistance_level", v, self._prov_entry(
             "daily.need_assistance_level", [(1.0, spec)], f"Categorical given mRS {b2['mrs_current']} and support/motor constraints",
             parents=["2_stroke_severity_course.mrs_current", "2_stroke_severity_course.residual_physical_signs",
+                     "2_stroke_severity_course.nihss_severity", "2_stroke_severity_course.recurrence",
                      "1_basic_info.caregiver_role"], locked=locked))
 
         spec = self.bank.params["daily.cognitive_iadls"]["prior"]
@@ -1032,13 +1038,23 @@ class DagSampler:
                 item_row = dict(spec["table"][overall][row_key])
                 if b2["mrs_current"] == 5 and not no_support:
                     item_row = {"done_by_others": 1.0}
-                elif b2["mrs_current"] == 0 and overall == "mild_vci":
-                    item_row = {"independent": 1.0}
+                elif b2["mrs_current"] <= 2 and overall == "mild_vci":
+                    item_row.pop("done_by_others", None)
                 elif item == "shopping":
                     if b2["mrs_current"] >= 4:
                         item_row = {"done_by_others": 1.0} if not no_support else {}
                     elif v in ("moderate_assist", "dependent_physical"):
                         item_row.pop("independent", None)
+                # G1.12 pruning (domain severity vs independence) before drawing, so the rejection loop rarely fires.
+                doms_ = b3["domains"]
+                if (doms_["memory"] == "severe" or doms_["executive"] == "severe" or doms_["attention"] == "severe"
+                        or (doms_["memory"] == "moderate" and item in ("appointments", "medication"))):
+                    if len(item_row) > 1:
+                        item_row.pop("independent", None)
+                if item == "shopping" and doms_["visuospatial"] == "severe" and not no_support:
+                    item_row = {"done_by_others": 1.0}
+                if overall == "mild_vci" and item in hi_items and len(item_row) > 1:
+                    item_row.pop("done_by_others", None)
                 if no_support:
                     item_row.pop("done_by_others", None)
                     if not lives_alone:
@@ -1049,6 +1065,8 @@ class DagSampler:
                 drawn[item] = val
                 locked_flags[item] = (lk, drivers, impaired)
             n_others = sum(val == "done_by_others" for val in drawn.values())
+            if validators.domain_iadl_conflicts(b3["domains"], drawn, overall):
+                continue
             if overall == "mild_vci":
                 if n_others > 1:
                     continue
@@ -1203,6 +1221,9 @@ class DagSampler:
             elif b2["mrs_current"] == 1:
                 max_aph = min(max_aph, 1)
             row = {k: v for k, v in spec["table"][lang].items() if LEVEL_RANK[k] <= max_aph and v > 0}
+            if LEVEL_RANK[lang] >= 2 and max_aph >= 1:
+                # G1.13: moderate+ verbal language impairment in a left-hemisphere stroke is an aphasia (at least mild).
+                row = {k: v for k, v in row.items() if k != "none"} or {"mild": 1.0}
             if not row:
                 row = {"none": 1.0}
             desc = f"Categorical given left hemisphere, mRS={b2['mrs_current']} and verbal_language={lang} (aphasia <= verbal_language)"
@@ -1228,6 +1249,9 @@ class DagSampler:
         repair_probs = dict(spec["table"][k])
         if aph == "none" and (arch == "right_hemisphere" or LEVEL_RANK[lang] <= 1):
             repair_probs.pop("frequent", None)
+        if LEVEL_RANK[lang] >= 2:
+            # G1.13: 'noticeable word-finding pauses' (verbal_language moderate) cannot coexist with rare repair.
+            repair_probs = {k: v for k, v in repair_probs.items() if k != "rare"} or {"occasional": 1.0}
         v, locked = self._draw_cat(ctx, f"{B}.word_finding_or_repair", repair_probs)
         self._set(ctx, f"{B}.word_finding_or_repair", v, self._prov_entry(
             "comm.word_finding_or_repair", [(1.0, spec)], f"Categorical row '{k}' (right-hemisphere non-aphasic cap applied)",
@@ -1238,9 +1262,9 @@ class DagSampler:
         spec = self.bank.params[key]["prior"]
         att = LEVEL_RANK[b3["domains"]["attention"]]
         effs = self.bank.params[key]["effects"]
-        if LEVEL_RANK[aph] >= 2 or att >= 2:
+        if LEVEL_RANK[aph] >= 2 or att >= 2 or LEVEL_RANK[lang] >= 2:
             p = 1.0
-            fu_desc = "forced 1.0 (moderate+ aphasia or moderate+ attention deficit)"
+            fu_desc = "forced 1.0 (moderate+ aphasia, verbal language or attention deficit)"
         else:
             covars = {"attention_mild": 1.0 if att == 1 else 0.0, "attention_moderate_plus": 0.0,
                       "aphasia_or_language_moderate_plus": 1.0 if (aph != "none" or LEVEL_RANK[lang] >= 2) else 0.0}
@@ -1261,19 +1285,23 @@ class DagSampler:
         else:
             k = "executive_mild" if exe == 1 else "executive_moderate_plus"
             row, comps, desc = p_tm["prior"]["table"][k], [(1.0, p_tm["prior"])], f"prior row '{k}'"
+        if b3["domains"]["attention"] == "severe":
+            # G1.14: 'able to hold focus only briefly' cannot coexist with stable topic maintenance.
+            row = {k: v for k, v in row.items() if k != "stable"} or {"occasional_drift": 1.0}
         v, locked = self._draw_cat(ctx, f"{B}.topic_maintenance", row)
         self._set(ctx, f"{B}.topic_maintenance", v, self._prov_entry(
-            "comm.topic_maintenance", comps, desc, parents=["3_cognition.domains.executive"],
+            "comm.topic_maintenance", comps, desc, parents=["3_cognition.domains.executive", "3_cognition.domains.attention"],
             extra_specs=[p_tm["tyb"]], locked=locked))
 
         spec = self.bank.params["comm.conversational_stamina"]["prior"]
         stam_probs = dict(spec["table"][b5["fatigue"]])
-        if b3["overall_vci"] == "major_vci" and b5["fatigue"] != "none":
+        if (b3["overall_vci"] == "major_vci" and b5["fatigue"] != "none") or b3["domains"]["attention"] == "severe":
+            # G1.14: severe attention deficit -> not a full session of sustained engagement.
             stam_probs.pop("full_session", None)
         v, locked = self._draw_cat(ctx, f"{B}.conversational_stamina", stam_probs)
         self._set(ctx, f"{B}.conversational_stamina", v, self._prov_entry(
             "comm.conversational_stamina", [(1.0, spec)], f"Categorical given fatigue={b5['fatigue']} and VCI={b3['overall_vci']}",
-            parents=["5_emotion_associated.fatigue", "3_cognition.overall_vci"], locked=locked))
+            parents=["5_emotion_associated.fatigue", "3_cognition.overall_vci", "3_cognition.domains.attention"], locked=locked))
 
         p_tl = self.bank.params["comm.turn_length"]
         spec = p_tl["prior"]
@@ -1347,9 +1375,8 @@ class DagSampler:
             if lock and lock.op == "=" and all(LEVEL_RANK[v] > LEVEL_RANK[cap] for v in lock.values):
                 raise ConditionError(f"{lock.describe()} is outside the {self.mode} eligibility "
                                      f"(maximum {cap}); use --population-mode clinical_spectrum")
-        lock = locks.get("2_stroke_severity_course.mrs_current")
-        if lock and lock.op == "=" and all(float(v) > self.elig["max_mrs"] for v in lock.values):
-            raise ConditionError(f"{lock.describe()} exceeds max mRS {self.elig['max_mrs']} for {self.mode}")
+        if locks:
+            self._check_consistency_locks(locks)
         lock = locks.get("3_cognition.moca_total")
         if lock and lock.op == "=" and all(float(v) < self.elig["moca_floor"] for v in lock.values):
             raise ConditionError(f"{lock.describe()} is below the MoCA floor {self.elig['moca_floor']} for {self.mode}")
@@ -1367,6 +1394,59 @@ class DagSampler:
             allowed_norm = {_norm(x) for x in allowed_langs}
             if all(v not in allowed_norm for v in lock.values):
                 raise ConditionError(f"{lock.describe()} is outside allowed languages {allowed_langs} for {self.mode}")
+
+    def _check_consistency_locks(self, locks):
+        """Reject direct contradictions before spending the conditional sampling budget."""
+        def requires(path, *values):
+            lock = locks.get(path)
+            return lock is not None and lock.op == "=" and set(lock.values).issubset(values)
+
+        mrs = locks.get("2_stroke_severity_course.mrs_current")
+        if mrs:
+            allowed = [j for j in range(1, self.elig["max_mrs"] + 1) if mrs.match(j)]
+            if not allowed:
+                raise ConditionError(f"{mrs.describe()} excludes every eligible mRS score "
+                                     f"(1 to {self.elig['max_mrs']} for {self.mode}, G1.15)")
+            vci = locks.get("3_cognition.overall_vci")
+            if max(allowed) <= 2:
+                if vci and not vci.match("mild_vci"):
+                    raise ConditionError(f"{mrs.describe()} conflicts with major VCI (mRS >= 3 under G1.2 and G1.9)")
+                for item in IADL_ITEMS:
+                    task = locks.get(f"4_daily_life_func.cognitive_iadls.{item}")
+                    if task and requires(task.path, "done_by_others"):
+                        raise ConditionError(f"{mrs.describe()} conflicts with {task.describe()} (G1.9)")
+            if min(allowed) == 5 and vci and not vci.match("major_vci"):
+                raise ConditionError(f"{mrs.describe()} requires delegated money and medication (G1.9 and G1.12)")
+
+        independent = {item for item in IADL_ITEMS
+                       if requires(f"4_daily_life_func.cognitive_iadls.{item}", "independent")}
+        if independent and any(requires(f"3_cognition.domains.{dom}", "severe")
+                               for dom in ("memory", "executive", "attention")):
+            raise ConditionError("severe domain impairment conflicts with independent cognitive IADLs (G1.12)")
+        if independent & {"appointments", "medication"} and requires("3_cognition.domains.memory", "moderate", "severe"):
+            raise ConditionError("memory impairment conflicts with independent appointments or medication (G1.12)")
+        shopping = locks.get("4_daily_life_func.cognitive_iadls.shopping")
+        if (shopping and not shopping.match("done_by_others")
+                and requires("3_cognition.domains.visuospatial", "severe")):
+            raise ConditionError("severe visuospatial impairment requires delegated shopping (G1.12)")
+        if requires("3_cognition.overall_vci", "mild_vci") and any(
+                requires(f"4_daily_life_func.cognitive_iadls.{item}", "done_by_others")
+                for item in validators.HIGH_COMPLEXITY_IADLS):
+            raise ConditionError("mild VCI excludes delegated money or medication management (G1.12)")
+        if requires("3_cognition.domains.verbal_language", "moderate", "severe"):
+            side = locks.get("2_stroke_severity_course.hemisphere_archetype")
+            if ((side and not side.match("left_hemisphere")) or requires("6_communication.aphasia", "none")
+                    or requires("6_communication.follow_up", "normal")
+                    or requires("6_communication.word_finding_or_repair", "rare")):
+                raise ConditionError("verbal language lock conflicts with lesion side or communication (G1.13)")
+        if requires("3_cognition.domains.attention", "severe") and (
+                requires("6_communication.topic_maintenance", "stable")
+                or requires("6_communication.conversational_stamina", "full_session")):
+            raise ConditionError("severe attention impairment conflicts with stamina or topic maintenance (G1.14)")
+        if (requires("2_stroke_severity_course.nihss_severity", "mild")
+                and requires("2_stroke_severity_course.recurrence", "first_ever")
+                and requires("4_daily_life_func.need_assistance_level", "moderate_assist", "dependent_physical")):
+            raise ConditionError("first-ever mild stroke conflicts with the physical assistance lock (G1.15)")
 
     def _check_locks(self, ctx):
         for path, lock in ctx.locks.items():

@@ -1,12 +1,35 @@
 # Synthetic PSCI Patient Generator & Profile Translator
 
-End-to-end pipeline for generating clinically coherent **post-stroke cognitive impairment (PSCI)** synthetic patient profiles via an **evidence-anchored 5-layer DAG engine** and translating each patient—with **mandatory 13-slot personal narrative completion (including mandatory Section 3.8)** and private **`patient_agenda`** derivation—into **strictly two clean folders** (`output/synthetic/` and `output/translated/`), ready to splice directly into simulated-patient (`patient.txt`) and therapist (`therapist.txt`) scenario prompts.
+Generate fictional post-stroke cognitive impairment (PSCI) profiles and translate their structured fields into English for simulated rehabilitation conversations. Each run saves one pair of files per case.
 
-> **Two Clean Folders (`output/synthetic/` & `output/translated/`), One Patient per File, Zero Extra Files**
-> - **`output/synthetic/<case>.json`** — Each patient's raw 5-layer DAG generated data file (e.g., `syn_0001.json`, `syn_0002.json`), including full **Axis A (`stroke_severity`) × Axis B (`cognitive_status`) × `phase` stratification (`stratum`)**.
-> - **`output/translated/<case>.translated.json`** — Each patient's clean, flat translated JSON file (e.g., `syn_0001.translated.json`, `syn_0002.translated.json`) containing **`1_basic_info`** through **`8_personal_routines_and_style`** (mandatory Section 3.8) plus **`patient_agenda`**—with **no** outer wrapper, **no** embedded duplicate raw profile, **no** `salient_bottleneck_hints` clutter in `7_self_perception`, and **zero** extra sidecar files.
+| File | Contents |
+|---|---|
+| `output/synthetic/<case>.json` | Seven structured blocks, the sampling stratum and its conditions |
+| `output/translated/<case>.translated.json` | The translated profile, 13 narrative fields including Section 3.8, and a private `patient_agenda` |
 
----
+**Try one case offline** from the repository root after [installation](#1-prerequisites--installation). Local mode uses templates and needs no API key.
+
+```bash
+python -B profile_translator/tools/generate_profiles.py --n 1 --stratum mild_stroke_moca12_17_subacute --seed 101 --persona-mode local --out-dir output/readme_example
+```
+
+See the [worked example](#worked-example) for the scores and JSON. The one-click launchers use the LLM workflow described below. For Chinese instructions, see [中文生成器说明](synthetic_profile_generator/README.md#中文生成器说明).
+
+## Profile consistency update (2026-12-25)
+
+The generator now checks 15 groups of [Gate 1 rules](synthetic_profile_generator/engine/validators.py). They encode assumptions for synthetic cases and still require clinical review.
+
+| Rule | Effect on generated profiles |
+|---|---|
+| `G1.9` | At mRS 1 or 2, the profile may record reminders for money, medication, appointments or shopping. It cannot record someone else doing these tasks. |
+| `G1.12` | Memory, executive, attention and visuospatial scores constrain independent activities. In mild VCI, someone else cannot manage the patient's money or medication. |
+| `G1.13` | The generator pairs moderate or severe verbal language impairment with a left-hemisphere lesion, aphasia, slower or repeated input and at least occasional word-finding difficulty or repair. |
+| `G1.14` | Severe attention impairment excludes stable topic maintenance and full-session stamina. |
+| `G1.15` | The generator excludes mRS 0. For a first-ever mild stroke it also excludes moderate assistance and physical dependence in basic daily activities. |
+
+**Implications for sampling.** Under `G1.2`, major VCI requires another person to manage money or medication. Together with `G1.9`, this limits `major_vci` to mRS ≥ 3. The sampler rejects `--where cognition.overall=major "stroke.mrs<=2"` before drawing. This association is built into the model. It cannot serve as independent clinical evidence.
+
+**Reproducibility.** The [12-cell preset](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml) and joint redraw of cognitive domains and MoCA noise are unchanged. `G1.7` still applies the population-specific MoCA floor. The new checks change which draws survive, so a seed from an earlier revision may yield different cases. Record the Git commit, seed, population mode, preset or query, and keep the original JSON for exact replay. The evidence bank remains at `v2.0.1`.
 
 ## Architecture Overview
 
@@ -14,8 +37,8 @@ This repository integrates the full two-module pipeline:
 
 1. **[`synthetic_profile_generator/`](synthetic_profile_generator/README.md) — Full 5-Layer Evidence-Anchored DAG Generator (`v2.0.1`)**
    - Samples structured 7-block PSCI clinical skeletons (`1_basic_info` through `7_self_perception`) from [`evidence_bank.yaml`](synthetic_profile_generator/evidence_bank.yaml) with explicit Tier 1–4 literature/aggregate provenance (`rehab_eligible` and `clinical_spectrum` population priors).
-   - Supports **12-cell Axis A (stroke group: index NIHSS 0–4 vs ≥ 5) × Axis B (MoCA stratum: 22–25 / 18–21 / 12–17) × `stroke.phase` stratified quota sampling** (default in the one-click pipeline), custom quota presets ([`presets/`](synthetic_profile_generator/presets/)), exact conditional posterior rejection sampling (`query` with `--where` locks), and unconstrained population sampling (`--mode natural`).
-   - Enforces **Gate 1** clinical coherence rules (`G1.1`–`G1.11`, e.g., lesion laterality vs. hemiparesis/aphasia, VICCCS domain-to-MoCA/IADL alignment, mild-stroke major-VCI causal pathways), optional **Gate 2** non-identity screening, and optional **Stage 2** deterministic/LLM persona instantiation ([`persona_exemplars.yaml`](synthetic_profile_generator/persona_exemplars.yaml), `P2.1`–`P2.7`).
+   - Samples by quota, by query (`--where`) or without quota targets (`--mode natural`). All modes apply Gate 1.
+   - Supports optional Gate 2 non-identity screening and Stage 2 persona generation with [authoring examples](synthetic_profile_generator/persona_exemplars.yaml) and consistency checks `P2.1`–`P2.7`.
 2. **[`profile_translator/`](profile_translator/README.md) — Clinical Dictionary + Mandatory Section 3.8 Narrative & Agenda Translator (`v0.1.0`)**
    - Translates all 32 categorical clinical fields into natural actor/clinician English via a **105-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA), and strips internal Stage-1 sampling hints (`7_self_perception.salient_bottleneck_hints`) from the translated output.
    - **Mandatorily generates and validates all 13 personal narrative fields**—the 9 clinical-block narrative fields plus all 4 **Section 3.8** fields stored under **`8_personal_routines_and_style`** (`everyday_rhythm`, `familiar_moment`, `habitual_outlook`, `interpersonal_style`)—and derives **0–5 private `patient_agenda` priorities** using OpenAI (`OPENAI_API_KEY`, default `gpt-4o` with Strict Structured Outputs), OpenRouter (`OPENROUTER_API_KEY`), or deterministic offline templates (`--persona-mode local`).
@@ -68,7 +91,7 @@ OPENAI_API_KEY=your_openai_api_key_here
   export OPENAI_API_KEY="your_openai_api_key_here"
   ```
 
-> **Privacy & Git Safety:** Both `.env` and `output/` are listed in `.gitignore`, so your API keys and generated patient files stay strictly on your local machine.
+> **Privacy.** Git ignores `.env` and `output/`. LLM mode sends inputs to the configured provider. Use `--persona-mode local` for offline generation and keep real participant records out of this workflow.
 
 ---
 
@@ -111,14 +134,11 @@ output/
 
 ## 4. Axis A × Axis B Stratification (`stratum`) & Customizing Parameters
 
-### Why `stratum` Combines Stroke Severity (Axis A) and Cognitive Status (Axis B)
+### How the default quota works
 
-In clinical post-stroke cognitive impairment (PSCI) cohorts, **acute index-stroke neurological severity (Axis A: `stroke.severity` — admission NIHSS `mild` 0–4, `moderate` 5–15, `severe` > 15)** and **post-stroke cognitive status (Axis B: `cognition.overall` — `mild_vci` vs. `major_vci`)** have a **probabilistic association rather than a 1-to-1 deterministic relationship**:
+The default in `generate_profiles.py` and the two launchers is **2 stroke groups × 3 MoCA strata × 2 recovery phases** (`subacute` and `chronic`). The [120-case preset](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml) allocates 10 cases to each cell. Its explicit MoCA ≥ 12 condition also applies in `clinical_spectrum`, where natural sampling can produce scores of 8–11. These counts are design choices for coverage. Use `--mode natural` to draw without fixed cell counts.
 
-- **Mild stroke with Major VCI (`mild_stroke_major_vci`):** A patient with a mild acute motor/NIHSS presentation can still develop Major VCI (post-stroke dementia level) through clinically established pathways enforced by **Gate 1 rule `G1.11`**—specifically recurrent stroke (`recurrent_stroke`), cumulative subcortical small-vessel disease (`subcortical_svd`), a strategic thalamic or medial-temporal infarct (`strategic_infarct`), or low pre-stroke cognitive reserve (`low_cognitive_reserve`).
-- **Severe stroke with Mild VCI (`severe_stroke_mild_vci`):** Conversely, a patient with a severe acute focal deficit can remain at the Mild VCI level when key language/executive networks and cognitive reserve are relatively preserved.
-
-If you sample unconditionally (`--mode natural`), draws cluster in modal combinations and leave `stratum.locks` empty. Therefore, `generate_profiles.py` (and both one-click launchers) **defaults to 12-cell stratified quota sampling** across **2 stroke groups × 3 MoCA strata × 2 recovery phases (`subacute`, `chronic`)**, using exact conditional rejection sampling in the 5-layer DAG so **every patient in both `synthetic/` and `translated/` carries an explicit, non-empty `stratum`**:
+An acute NIHSS band does not fix the VCI category in the generator. For a mild index stroke with major VCI, `G1.11` requires at least one modelled pathway such as recurrence, small-vessel disease, strategic infarction or low cognitive reserve. A severe stroke with mild VCI is also possible.
 
 | Axis | Stratum | Definition |
 |---|---|---|
@@ -128,20 +148,22 @@ If you sample unconditionally (`--mode natural`), draws cluster in modal combina
 | B, MoCA stratum | `moca18_21` | MoCA 18–21, `mild_vci` |
 | B, MoCA stratum | `moca12_17` | MoCA 12–17, `major_vci` (12 is the `rehab_eligible` MoCA floor) |
 
-The MoCA strata are screening-score strata, not a diagnostic grading. `stroke_severity` (three NIHSS bands) and `cognitive_status` (mild / major VCI) stay in every `stratum` as descriptive fields. The cut-offs and their clinical sources are listed in [`presets/quota_2x3x2_moca_strata.yaml`](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml). This design replaced the earlier 3 stroke severities × 2 cognitive statuses × 2 phases default on 2026-12-18; the earlier cell names (e.g. `mild_stroke_major_vci`) remain valid for `--stratum`.
+The MoCA strata group screening scores for sampling. `stroke_severity` (three NIHSS bands) and `cognitive_status` (mild / major VCI) stay in every `stratum` as descriptive fields. The cut-offs and their clinical sources are listed in [`presets/quota_2x3x2_moca_strata.yaml`](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml). This design replaced the earlier 3 stroke severities × 2 cognitive statuses × 2 phases default on 2026-12-18. The earlier cell names (e.g. `mild_stroke_major_vci`) remain valid for `--stratum`.
 
 ```json
-"stratum": {
-  "cell": "modsev_stroke_moca18_21_chronic",
-  "stroke_severity": "moderate",
-  "cognitive_status": "mild_vci",
-  "phase": "chronic",
-  "locks": [
-    "2_stroke_severity_course.nihss_severity=moderate",
-    "3_cognition.overall_vci=mild_vci",
-    "3_cognition.moca_total<=21",
-    "2_stroke_severity_course.phase=chronic"
-  ]
+{
+  "stratum": {
+    "cell": "modsev_stroke_moca18_21_chronic",
+    "stroke_severity": "moderate",
+    "cognitive_status": "mild_vci",
+    "phase": "chronic",
+    "locks": [
+      "2_stroke_severity_course.nihss_severity=moderate",
+      "3_cognition.overall_vci=mild_vci",
+      "3_cognition.moca_total<=21",
+      "2_stroke_severity_course.phase=chronic"
+    ]
+  }
 }
 ```
 
@@ -189,10 +211,10 @@ python -B profile_translator/tools/generate_profiles.py \
 python -B profile_translator/tools/generate_profiles.py \
   --n 5 \
   --population-mode clinical_spectrum \
-  --where basic.age>=60 basic.age<=75 \
+  --where "basic.age>=60" "basic.age<=75" \
   --out-dir output/spectrum_5
 
-# Unconstrained epidemiological prior (--mode natural; stratum metadata is still auto-populated)
+# Sample without quota targets. Population eligibility and Gate 1 still apply.
 python -B profile_translator/tools/generate_profiles.py --n 5 --mode natural --seed 7 --out-dir output/natural_5
 ```
 
@@ -225,7 +247,7 @@ python -B profile_translator/translate.py \
 | `--out-dir DIR` (`--out-root`) | `output/` | Output root directory containing strictly `synthetic/` and `translated/` |
 | `--out FILE` | none | Explicit `.json` path for a **single** translated patient (`--n 1` only) |
 | `--stratum NAME` | 12-cell auto | Target a 6-cell Axis A × Axis B stratum (e.g., `modsev_stroke_moca18_21`) or 12-cell stratum (`..._subacute` / `..._chronic`); the earlier severity × VCI names are still accepted |
-| `--mode {quota,query,natural}` | `quota` (12-cell) | Sampling mode; pass `--mode natural` for unconstrained epidemiological sampling |
+| `--mode {quota,query,natural}` | `quota` (12-cell) | Use `--mode natural` to sample without quota targets |
 | `--quota-file YAML` | none | Custom quota YAML preset (e.g., `synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml` or `quota_3x2_backbone.yaml`) |
 | `--where EXPR [EXPR ...]` | none | 5-layer DAG conditional locks (e.g., `stroke.phase=chronic`, `basic.age>=65`) |
 | `--cognition {mild,major}` | none | Shorthand conditional lock for `cognition.overall=mild_vci` or `major_vci` |
@@ -246,116 +268,128 @@ Each file in `output/translated/<case>.translated.json` represents **strictly on
 - **`8_personal_routines_and_style` (Section 3.8) is ALWAYS mandatory:** Every translated patient JSON is guaranteed to include non-empty, validated third-person prose for all 4 Section 3.8 items (`everyday_rhythm`, `familiar_moment`, `habitual_outlook`, `interpersonal_style`), bringing mandatory personal narrative fields to **13 total** (`pre_stroke_work_and_roles`, `residual_physical_problems`, `mobility_and_social_change`, `who_helps_and_how`, `personality_or_behaviour_change`, the 4 `7_self_perception` personal narrative fields, and the 4 `8_personal_routines_and_style` fields).
 - **`patient_agenda` is merged directly into the translated JSON:** No separate `patient_agendas.json` file is needed.
 
+### Worked example
+
+The offline command at the top of this page produces `output/readme_example/translated/syn_0001.translated.json` in a fresh directory. With seed 101, the raw case has **NIHSS 1, MoCA 14 and mRS 3**. Another person manages money and shopping, while medication and appointments require reminders. Severe attention impairment is paired with occasional topic drift and shorter, slower answers in the second half of a session.
+
+<details>
+<summary>View the complete translated JSON for this synthetic case</summary>
+
 ```json
 {
   "id": "SYN-0001",
   "stratum": {
-    "cell": "mild_stroke_major_vci_subacute",
+    "cell": "mild_stroke_moca12_17_subacute",
     "stroke_severity": "mild",
     "cognitive_status": "major_vci",
     "phase": "subacute",
     "locks": [
       "2_stroke_severity_course.nihss_severity=mild",
       "3_cognition.overall_vci=major_vci",
+      "3_cognition.moca_total>=12",
       "2_stroke_severity_course.phase=subacute"
     ]
   },
   "1_basic_info": {
-    "age": 69,
+    "age": 84,
     "sex": "male",
     "ethnicity": "chinese",
-    "education_years": 10,
+    "education_years": 7,
     "language": "English",
-    "married": true,
-    "living_with_helper": false,
+    "married": false,
+    "living_with_helper": true,
     "living_with_family": true,
-    "caregiver_role": "Spouse or partner is the main caregiver.",
-    "hypertension": true,
+    "caregiver_role": "An adult child is the main family caregiver.",
+    "hypertension": false,
     "hyperlipidaemia": true,
     "diabetes": false,
-    "pre_stroke_work_and_roles": "Retired store supervisor who used to check delivery dockets and handle household utility bills with his wife."
+    "pre_stroke_work_and_roles": "Before the stroke, he worked as a hawker stall cook and cooked and served regular customers at a neighbourhood hawker stall. At home, he shared a flat with his adult child's family and stayed active with errands and grandchildren before the stroke. He is now retired."
   },
   "2_stroke_severity_course": {
-    "phase": "Subacute phase: between 2 weeks and 6 months after the stroke, when active recovery and rehabilitation are still under way.",
-    "time_since_stroke_months": 4,
-    "time_since_stroke_years": 0.33,
-    "subtype": "Ischaemic stroke: a blood clot or narrowed artery blocked blood flow to part of the brain.",
-    "recurrence": "Recurrent stroke: has had at least one earlier stroke before the most recent event.",
-    "nihss_severity": "Mild stroke at onset (National Institutes of Health Stroke Scale, NIHSS, 0 to 4 on hospital admission): limited initial neurological deficit.",
-    "nihss_score": "NIHSS 3 at acute stroke onset (hospital admission), a mild initial neurological deficit on the National Institutes of Health Stroke Scale (0-42, higher is worse). This score shows how severe the stroke was at onset, not the present level of everyday disability; present function is given by the mRS below.",
-    "hemisphere_archetype": "Subcortical or small-vessel stroke pattern: affects deep white-matter pathways; commonly slows thinking and executive control without classic cortical aphasia or neglect.",
+    "phase": "Subacute phase: about 1 to 6 months after the stroke, while recovery and adjustment to daily life are still actively under way.",
+    "chronic_subphase": "not_applicable",
+    "time_since_stroke_months": 2,
+    "time_since_stroke_years": 0.17,
+    "subtype": "Haemorrhagic stroke: a blood vessel in the brain burst and bled into or around the brain tissue (a brain bleed), rather than being blocked.",
+    "recurrence": "First-ever stroke: no stroke before this one.",
+    "nihss_severity": "Mild stroke at onset (National Institutes of Health Stroke Scale, NIHSS, 0 to 4 on hospital admission): a small initial neurological deficit.",
+    "nihss_score": "NIHSS 1 at acute stroke onset (hospital admission), a mild initial neurological deficit on the National Institutes of Health Stroke Scale (0-42, higher is worse). This score shows how severe the stroke was at onset, not the present level of everyday disability; present function is given by the mRS below.",
+    "hemisphere_archetype": "Posterior circulation stroke: the back of the brain (brainstem, cerebellum, occipital lobe or thalamus) was affected, often bringing poor balance and coordination (ataxia), loss of part of the visual field, or slurred speech.",
     "strategic_location": "none",
-    "mrs_current": "mRS 2 on the modified Rankin Scale of current everyday independence (0-6): slight disability; unable to carry out all previous activities, but able to look after own affairs without assistance.",
+    "mrs_current": "mRS 3 on the modified Rankin Scale of current everyday independence (0-6): moderate disability; requires some help, but able to walk without assistance.",
     "residual_physical_signs": [
-      "Mild balance unsteadiness when turning quickly or walking on uneven ground."
+      "Ataxia or imbalance: unsteady walking and poorer balance or coordination, with a higher risk of falls.",
+      "Dysarthria (a motor speech problem): speech sounds slurred or unclear out loud, but word choice and grammar stay intact; in this text-only dialogue write complete, well-formed sentences and do not imitate aphasia, garbled words or stuttering symbols."
     ],
-    "residual_physical_problems": "Walks independently indoors and around the block at an unhurried pace, pausing briefly when turning corners."
+    "residual_physical_problems": "Residual physical difficulties include unsteady walking balance, especially on uneven ground or turns; mildly slurred speech that becomes clearer when speaking more slowly. Walks short distances with a walking stick and needs steadying help for stairs or longer trips."
   },
   "3_cognition": {
     "overall_vci": "Major vascular cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
     "major_vci_pathway": [
-      "recurrent_stroke",
-      "subcortical_svd"
+      "low_cognitive_reserve"
     ],
     "domains": {
-      "executive": "Moderately reduced executive function: clear difficulty planning multi-step tasks, organising steps in order, or adapting when plans change.",
-      "attention": "Mildly reduced attention and processing speed: takes slightly longer to follow rapid conversation or multi-part instructions, especially when tired.",
-      "memory": "Moderately reduced memory: often forgets recent conversations, messages or errands unless written down and prompted.",
-      "verbal_language": "Verbal language intact: understanding, word-finding and sentence formation are not recorded as impaired.",
-      "visuospatial": "Visuospatial skills intact: judging space, layout and object position is not recorded as impaired."
+      "executive": "Executive function intact: planning, organising and switching between tasks are not recorded as impaired.",
+      "attention": "Severely reduced attention and processing speed: very slow to process information and able to hold focus only briefly; needs short, simple input one piece at a time.",
+      "memory": "Memory intact: no recorded problem remembering recent events, conversations or plans.",
+      "verbal_language": "Mildly reduced verbal language: converses clearly overall, with occasional hesitation finding a specific word or explaining a complex idea.",
+      "visuospatial": "Moderately reduced visuospatial skills: often misjudges distance and space and has trouble finding the way or arranging objects, even in partly familiar places."
     },
-    "moca_total": "MoCA 18/30 (Montreal Cognitive Assessment) from the clinical screening before the programme. This is a team record only: the score is not known to or recited by the patient, actual strengths and weaknesses follow the domain descriptions above, and item subscores are not inferred from the total.",
-    "trajectory": "Cognition stable: thinking abilities have remained steady over recent weeks."
+    "moca_total": "MoCA 14/30 (Montreal Cognitive Assessment) from the clinical screening before the programme. This is a team record only: the score is not known to or recited by the patient, actual strengths and weaknesses follow the domain descriptions above, and item subscores are not inferred from the total.",
+    "trajectory": "Cognition improving: thinking skills have been getting gradually better in recent months."
   },
   "4_daily_life_func": {
-    "need_assistance_level": "Independent in basic self-care such as washing, dressing and eating, while needing reminders or supervision for complex household tasks.",
+    "need_assistance_level": "Needs a little physical help or supervision with some basic self-care or walking, such as someone standing by during bathing or on stairs.",
     "cognitive_iadls": {
-      "money": "Needs help or double-checking for bills, banking and larger payments, while handling small cash purchases.",
-      "medication": "Needs a pillbox setup or reminders from someone else to take medicines accurately on schedule.",
-      "appointments": "Needs someone else to track clinic dates and remind them ahead of time.",
-      "shopping": "Can pick up a few familiar items nearby with a short written list, while larger shopping is shared."
+      "money": "Money, bills and banking are now handled by someone else.",
+      "medication": "Takes own medicines but needs reminders, an alarm or a pill-box check to avoid missed or double doses.",
+      "appointments": "Keeps appointments with reminders, a calendar or prompting from others; dates or times are sometimes forgotten without them.",
+      "shopping": "Shopping is now done by someone else."
     },
     "rtw_readiness": "Retired from paid work; returning to work is not a current issue.",
-    "mobility_and_social_change": "Still goes downstairs for morning kopitiam tea on familiar paths, though he avoids crowded bus interchanges and busy errands.",
-    "who_helps_and_how": "His wife sets out his weekly pillbox, checks utility bills before payment, and writes clinic dates on the kitchen wall calendar."
+    "mobility_and_social_change": "Goes out to the neighbourhood coffee shop or clinic about twice a week escorted by his adult daughter; stopped attending former standing community activities and avoids journeys with bus transfers.",
+    "who_helps_and_how": "His adult daughter helps with heavier chores and keeps an eye on safe mobility. His adult daughter takes charge of household bills and banking and grocery shopping so nothing is missed or doubled up. His adult daughter gives verbal prompts and phone reminders for daily tablets and clinic appointments. A domestic helper in the flat handles routine cleaning, laundry, and meal preparation."
   },
   "5_emotion_associated": {
-    "depression": "Mild low mood: occasional discouragement about slower thinking, without pervasive hopelessness.",
-    "anxiety": "Mild situational worry about making mistakes with tablets or household bills.",
-    "fatigue": "Mild post-stroke fatigue: manageable during quiet morning routines, with mental tiredness building late in the afternoon.",
-    "sleep_disturbance": "No significant sleep disturbance recorded.",
-    "personality_or_behaviour_change": "Slightly quieter and more cautious when given multi-step instructions, preferring one clear point at a time."
+    "depression": "No low mood or depressive symptoms recorded; mood is generally steady.",
+    "anxiety": "No notable anxiety recorded.",
+    "fatigue": "No notable post-stroke fatigue recorded.",
+    "sleep_disturbance": "No sleep problem recorded.",
+    "personality_or_behaviour_change": "Tends to brush off reminders from his adult daughter as fussing or exaggeration."
   },
   "6_communication": {
     "aphasia": "No aphasia: understanding and sentence structure are intact.",
-    "word_finding_or_repair": "Word-finding pauses or self-corrections are rare.",
-    "follow_up": "Follows clear everyday questions well, needing an occasional recap only when several steps are bundled together.",
-    "topic_maintenance": "Stays on topic well.",
-    "conversational_stamina": "Maintains steady focus through most of a session, slowing slightly toward the end.",
+    "word_finding_or_repair": "Occasionally pauses for a word or rephrases a point, mostly in longer explanations.",
+    "follow_up": "Follows more easily when the other person slows down, asks one thing at a time or repeats a point; this is a comprehension need, not a habit of asking for repetition, and an explicit request to repeat comes only sometimes, after long or complex questions.",
+    "topic_maintenance": "Occasionally drifts to a related side topic on open-ended questions, and returns easily when gently guided.",
+    "conversational_stamina": "Engaged at first, but tends to tire in the second half of a session: answers get shorter, slower or less detailed.",
     "turn_length": "Reply length varies: short answers to simple questions and a few sentences on familiar or meaningful topics."
   },
   "7_self_perception": {
-    "awareness": "Partial awareness: notices some everyday slips such as forgetting a message, while underestimating how much structure comes from family reminders.",
-    "own_words_main_complaint": "Says his head feels slower when juggling two tasks at once and that recent reminders slip away if nobody writes them down.",
-    "biggest_worry": "Worries about mixing up his morning tablets again and making his wife hover over every small routine.",
-    "rehab_goal": "Wants a simple, reliable way to check off his own morning tablets and daily errands without constant prompting.",
-    "strategies_in_use": "Checks the kitchen wall calendar over breakfast and carries a small folded note slip when picking up bread downstairs."
+    "awareness": "Reduced awareness of difficulties: tends to underestimate or play down problems that others notice, and may say things are fine or the same as before the stroke.",
+    "own_words_main_complaint": "Blames small print for misreading the bill.",
+    "biggest_worry": "Worries that his adult daughter will take over household finances unnecessarily over one small misreading.",
+    "rehab_goal": "Check ordinary household expenses calmly without mixing up figures.",
+    "strategies_in_use": "Puts paper bills in a tray on the table and asks his adult daughter to double-check amounts before paying."
   },
   "8_personal_routines_and_style": {
-    "everyday_rhythm": "Keeps mornings for breakfast, light flat tidying and a short walk downstairs, then rests indoors through the warmer mid-afternoon hours before watching evening news with his wife.",
-    "familiar_moment": "A few weeks ago he reached for his morning tablets twice after losing track of whether he had eaten breakfast, prompting his wife to keep the weekly pillbox beside the kettle.",
-    "habitual_outlook": "Values practical self-reliance in familiar household routines and dislikes feeling supervised over small everyday tasks.",
-    "interpersonal_style": "Polite and understated at first, giving brief reassuring answers to broad questions while opening up honestly when asked concrete, one-step questions about daily routines."
+    "everyday_rhythm": "Usual day: keeps mornings for simple flat routines, breakfast, and clinic or neighbourhood errands, then stays indoors through the warmer afternoon hours. Energy habit: keeps a steady daytime pace without sudden afternoon crashes, pacing light tasks across the morning and afternoon. Sleep and evening habit: winds down around half past ten after television or quiet reading and sleeps through the night without needing long daytime naps. Rehab exercise habit: was given a home exercise sheet at hospital discharge and practises a few times a week between outpatient rehabilitation visits, with his adult daughter reminding him.",
+    "familiar_moment": "A few weeks ago he misread a household bill total and almost paid the wrong amount; since then his adult daughter checks the statements each week so no payment goes astray.",
+    "habitual_outlook": "Values self-reliance and equates asking for adjustments or outside services with admitting he can no longer manage.",
+    "interpersonal_style": "Rarely raises complaints unprompted and answers broad questions with a brief \"everything is fine\", but answers honestly when asked one plain, concrete question at a time."
   },
   "patient_agenda": {
     "guidance": "These are things you care about. When it feels natural, they may show in what you say, choose or turn down. It’s fine if none come up. There’s no need to keep track or make anything happen. Don’t change the subject, force a disagreement or bring something up at the end just to cover it.",
     "items": [
-      "Having a say in your own morning tablet routine without constant reminders.",
-      "Showing your wife you can still handle simple daily errands safely."
+      "Feeling sure of the figures when you look at household bills.",
+      "Keeping a say in household spending even when your daughter helps with the bills.",
+      "How much you value self-reliance."
     ]
   }
 }
 ```
+
+</details>
 
 ---
 
@@ -470,13 +504,13 @@ synthetic_patient_generator/
 │   ├── persona_exemplars.yaml       # Stage-2 authoring exemplars
 │   ├── presets/                     # quota_2x3x2_moca_strata.yaml, quota_3x2_backbone.yaml, quota_diverse_10.yaml
 │   ├── engine/                      # dag_sampler, distributions, validators, exporters, diagnostics
-│   └── tests/                       # 87 unit & statistical validation tests
+│   └── tests/                       # Unit tests, Gate 1 checks and sampling diagnostics
 └── profile_translator/              # Clinical dictionary & mandatory-3.8 translator (v0.1.0)
     ├── translate.py                 # Translator CLI (--clean-dir, --patients-only, --check-coverage)
     ├── tools/generate_profiles.py   # End-to-end two-folder (synthetic/ & translated/) generator
     ├── core/                        # bundle.py, translator.py, renderer.py, persona.py, agenda.py
     ├── spec/                        # 105-entry dictionary, 64-leaf field routing, scenarios
-    └── tests/                       # 83 offline unit & mock-transport tests
+    └── tests/                       # Offline unit and mock-transport tests
 ```
 
 Run the complete verification suites offline (0 real API calls, 0 network requests):
@@ -489,7 +523,12 @@ python -B profile_translator/translate.py --check-coverage
 # 2. Run all unit tests for both modules
 python -B -m unittest discover -s synthetic_profile_generator/tests -v
 python -B -m unittest discover -s profile_translator/tests -v
+
+# 3. Check 5,000 synthetic draws per population mode and save aggregate Markdown and JSON
+python -B synthetic_profile_generator/synthetic.py --diagnostics 5000 --seed 20261205 --report output/checks/monte_carlo.md
 ```
+
+Check the final Gate 1 violation count and combined diagnostic status for **each** population mode. Rejected proposals are counted separately. The mRS reference probabilities now exclude 0 and are renormalised over eligible scores. These checks assess the implementation and sampling behaviour. The optional source-file hash test skips automatically when the separate literature archive is absent.
 
 ---
 

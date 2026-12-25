@@ -137,6 +137,19 @@ def _rounded_cdf(spec, cut, lo, hi):
     return (cdf(cut+.5)-cdf(lo))/(cdf(hi)-cdf(lo))
 
 
+def _mrs_targets(shares, cap, p5=0.0):
+    """Condition the independent mRS reference on G1.15 and the support cap.
+
+    The source shares are conditional on mRS <= 4. Mix in the separate
+    month-three mass for 5 before excluding zero and normalising.
+    """
+    source_total = sum(shares)
+    weights = [(1 - p5) * x / source_total for x in shares] + [p5]
+    weights = [w if 1 <= j <= cap else 0.0 for j, w in enumerate(weights)]
+    total = sum(weights)
+    return [w / total for w in weights]
+
+
 def _preselection(bank, mode, w, n, seed):
     """Independent one-pass draws before full-profile selection. No real data.
 
@@ -210,26 +223,31 @@ def _preselection(bank, mode, w, n, seed):
                 low,high=map(int,interval.split("-"))
                 measure(f"stroke.nihss_score {interval} | {sev}",
                         low<=b2["nihss_score"]<=high,count/sum(bins.values()))
-        if mrs_inputs and b2["subtype"]=="ischaemic" and 3<=b2["time_since_stroke_months"]<=5 and b2["mrs_current"]<=4:
+        shares = None
+        if mrs_inputs and b2["subtype"] == "ischaemic" and 3 <= b2["time_since_stroke_months"] <= 5:
+            for band, row in mrs_inputs["table"].items():
+                low, high = map(int, band.split("-"))
+                if low <= b2["nihss_score"] <= high:
+                    shares = row
+                    break
+        if shares is not None and b2["mrs_current"] <= 4:
             cap=min(4,sampler.elig["max_mrs"])
             if not (b1["living_with_family"] or b1["living_with_helper"]):
                 cap=min(cap,2 if b1["caregiver_role"]=="none" else 3)
-            for br,shares in mrs_inputs["table"].items():
-                lo,hi=map(int,br.split("-"))
-                if lo<=b2["nihss_score"]<=hi:
-                    supported=shares[:cap+1]
-                    for j in range(5):
-                        expected=supported[j]/sum(supported) if j<=cap else 0.0
-                        measure(f"stroke.mrs_current={j} | ischaemic, 3-5 mo, mRS <=4; adjusted for NIHSS and support",
-                                b2["mrs_current"]==j,expected)
+            for j, expected in enumerate(_mrs_targets(shares, cap)[:5]):
+                measure(f"stroke.mrs_current={j} | ischaemic, 3-5 mo, mRS <=4; adjusted for NIHSS, support and G1.15",
+                        b2["mrs_current"] == j, expected)
         phase=sampler._phase_key(ctx)
         no_coresident=not b1["living_with_family"] and not b1["living_with_helper"]
         if mrs5 and sampler.elig["max_mrs"]>=5 and not no_coresident and b2["time_since_stroke_months"]==3 and b2["recurrence"]=="first_ever":
             for br,p in mrs5["table"].items():
                 low,high=map(int,br.split("-"))
                 if low<=b2["nihss_score"]<=high:
-                    measure("stroke.mrs_current=5 | first stroke, month 3, permissible support and NIHSS band",
-                            b2["mrs_current"]==5,p)
+                    if shares is None:
+                        prior = bank.params["stroke.mrs_current"]["prior"]["table"][b2["nihss_severity"]]["subacute"]
+                        shares = [prior[str(j)] for j in range(5)]
+                    measure("stroke.mrs_current=5 | first stroke, month 3, permissible support, NIHSS band and G1.15",
+                            b2["mrs_current"] == 5, _mrs_targets(shares, 5, p)[5])
         phase_spec=bank.params["cognition.trajectory"].get("public_by_phase",{}).get(phase,{})
         phase_probs=phase_spec.get("probs")
         mixed=phase_spec.get("population_scope")=="mixed_recurrence"

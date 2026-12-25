@@ -190,6 +190,8 @@ class TestSamplingModes(unittest.TestCase):
         elig = BANK.modes["rehab_eligible"]["eligibility"]
         for p in self.natural:
             self.assertEqual(validators.gate1(p, elig), [])
+            if p["2_stroke_severity_course"]["mrs_current"] <= 2:
+                self.assertNotIn("done_by_others", p["4_daily_life_func"]["cognitive_iadls"].values())
             self.assertIn(p["2_stroke_severity_course"]["phase"], ("subacute", "chronic"))
             self.assertNotIn("apathy", set(_all_keys(p)))
             for block in exporters.BLOCK_TITLES:
@@ -281,6 +283,40 @@ class TestSamplingModes(unittest.TestCase):
             generate(BANK, [("q", parse_conditions(["cognition.domains.verbal_language=severe"]), 1)], seed=1)
         with self.assertRaises(ConditionError):
             generate(BANK, [("q", parse_conditions(["stroke.mrs=5"]), 1)], seed=1)
+
+    def test_mrs_locks_respect_gate1_before_sampling(self):
+        sampler = DagSampler(BANK, "clinical_spectrum")
+        for conditions in (["stroke.mrs=0"], ["stroke.mrs<=0"], ["stroke.mrs=0|6"],
+                           ["stroke.mrs<=2", "cognition.overall=major"],
+                           ["stroke.mrs=1|2", "daily.iadl.shopping=done_by_others"],
+                           ["stroke.mrs=5", "cognition.overall=mild"]):
+            with self.subTest(conditions=conditions), self.assertRaisesRegex(ConditionError, "G1"):
+                sampler._check_lock_eligibility(parse_conditions(conditions))
+        valid = parse_conditions(["stroke.mrs=0|2", "cognition.overall=mild|major"])
+        profile = sampler.sample(random.Random(7), valid)
+        self.assertEqual(profile["2_stroke_severity_course"]["mrs_current"], 2)
+        self.assertEqual(profile["3_cognition"]["overall_vci"], "mild_vci")
+
+    def test_conflicting_gate1_locks_fail_before_redraw(self):
+        cases = [
+            ("G1.12", ["cognition.overall=mild", "daily.iadl.money=done_by_others"]),
+            ("G1.12", ["cognition.memory=moderate|severe", "daily.iadl.medication=independent"]),
+            ("G1.12", ["cognition.attention=severe", "daily.iadl.appointments=independent"]),
+            ("G1.12", ["cognition.visuospatial=severe", "daily.iadl.shopping=independent|needs_reminders"]),
+            ("G1.13", ["cognition.verbal_language=moderate", "stroke.hemisphere=right_hemisphere"]),
+            ("G1.13", ["cognition.verbal_language=moderate", "comm.aphasia=none"]),
+            ("G1.14", ["cognition.attention=severe", "comm.topic_maintenance=stable"]),
+            ("G1.15", ["stroke.severity=mild", "stroke.recurrence=first_ever",
+                       "daily.need_assistance_level=moderate_assist|dependent_physical"]),
+        ]
+        sampler = DagSampler(BANK, "clinical_spectrum")
+        for rule, conditions in cases:
+            with self.subTest(conditions=conditions), self.assertRaisesRegex(ConditionError, rule):
+                sampler._check_lock_eligibility(parse_conditions(conditions))
+        sampler._check_lock_eligibility(parse_conditions([
+            "cognition.verbal_language=moderate", "stroke.hemisphere=left_hemisphere|right_hemisphere",
+            "comm.aphasia=none|mild", "cognition.memory=moderate", "daily.iadl.medication=independent|needs_reminders",
+            "cognition.visuospatial=severe", "daily.iadl.shopping=independent|done_by_others"]))
 
     def test_clinical_spectrum_allows_severe_language(self):
         locks = parse_conditions(["cognition.domains.verbal_language=severe", "stroke.hemisphere=left_hemisphere"])
@@ -573,12 +609,83 @@ class TestGate1(unittest.TestCase):
         p["4_daily_life_func"]["cognitive_iadls"]["money"] = "needs_reminders"
         self.assertIn("G1.9", {v.rule for v in validators.gate1(p, BANK.modes["clinical_spectrum"]["eligibility"])})
 
+    def test_g19_mrs2_forbids_iadl_done_by_others(self):
+        for item in ("money", "medication", "appointments", "shopping"):
+            with self.subTest(item=item):
+                p = self.fresh()
+                p["2_stroke_severity_course"]["mrs_current"] = 2
+                p["4_daily_life_func"]["need_assistance_level"] = "independent"
+                p["4_daily_life_func"]["cognitive_iadls"] = {
+                    "money": "independent", "medication": "independent",
+                    "appointments": "independent", "shopping": "independent",
+                }
+                p["4_daily_life_func"]["cognitive_iadls"][item] = "done_by_others"
+                vs = validators.gate1(p, self.elig)
+                self.assertTrue(any(v.rule == "G1.9" and "done_by_others" in v.message for v in vs))
+
     def test_g110_over_worried_requires_mood_distress(self):
         p = self.fresh()
         p["5_emotion_associated"]["depression"] = "none"
         p["5_emotion_associated"]["anxiety"] = "none"
         p["7_self_perception"]["awareness"] = "over_worried"
         self.assertIn("G1.10", self.rules(p))
+
+    # ---- round-10 review rules (2026-12-17)
+    def test_g112_domain_severity_vs_iadl(self):
+        p = self.fresh()
+        p["3_cognition"]["domains"]["memory"] = "severe"
+        p["4_daily_life_func"]["cognitive_iadls"]["shopping"] = "independent"
+        self.assertIn("G1.12", self.rules(p))
+        p = self.fresh()
+        p["3_cognition"]["domains"]["memory"] = "moderate"
+        p["4_daily_life_func"]["cognitive_iadls"]["appointments"] = "independent"
+        self.assertIn("G1.12", self.rules(p))
+        p = self.fresh()
+        p["3_cognition"]["domains"]["visuospatial"] = "severe"
+        p["4_daily_life_func"]["cognitive_iadls"]["shopping"] = "needs_reminders"
+        self.assertIn("G1.12", self.rules(p))
+        self.assertTrue(validators.domain_iadl_conflicts({"memory": "none"}, {"money": "done_by_others"}, "mild_vci"))
+
+    def test_g113_language_triad(self):
+        p = self.fresh()
+        p["3_cognition"]["domains"]["verbal_language"] = "moderate"
+        p["6_communication"].update(aphasia="none", follow_up="normal", word_finding_or_repair="rare")
+        self.assertIn("G1.13", self.rules(p))
+        msgs = validators.language_triad_conflicts("right_hemisphere", "moderate",
+                                                   {"aphasia": "none", "follow_up": "normal", "word_finding_or_repair": "rare"})
+        self.assertEqual(len(msgs), 4)
+
+    def test_g114_g115(self):
+        p = self.fresh()
+        p["3_cognition"]["domains"]["attention"] = "severe"
+        p["6_communication"].update(conversational_stamina="full_session", topic_maintenance="stable")
+        self.assertIn("G1.14", self.rules(p))
+        p = self.fresh()
+        p["2_stroke_severity_course"]["mrs_current"] = 0
+        self.assertIn("G1.15", self.rules(p))
+        p = self.fresh()
+        p["2_stroke_severity_course"].update(nihss_severity="mild", nihss_score=3, recurrence="first_ever")
+        p["4_daily_life_func"]["need_assistance_level"] = "moderate_assist"
+        self.assertIn("G1.15", self.rules(p))
+
+    def test_quota_batch_has_no_round10_structured_conflicts(self):
+        import yaml
+        cells = [{"id": f"{s}_{v}_{ph}", "n": 3, "where": {"stroke.severity": s, "cognition.overall": v, "stroke.phase": ph}}
+                 for s in ("mild", "moderate", "severe") for v in ("mild_vci", "major_vci") for ph in ("subacute", "chronic")]
+        with tempfile.TemporaryDirectory() as td:
+            q = Path(td) / "q.yaml"
+            q.write_text(yaml.safe_dump({"population_mode": "rehab_eligible", "seed": 7, "cells": cells}), encoding="utf-8")
+            out = Path(td) / "b.json"
+            synthetic.main(["--mode", "quota", "--quota-file", str(q), "--population-mode", "rehab_eligible",
+                            "--seed", "7", "--out", str(out)])
+            doc = json.loads(out.read_text(encoding="utf-8"))
+        for prof in doc["profiles"]:
+            b2, b3, b4, b6 = (prof[k] for k in ("2_stroke_severity_course", "3_cognition", "4_daily_life_func",
+                                                 "6_communication"))
+            self.assertNotEqual(b2["mrs_current"], 0)
+            self.assertEqual(validators.domain_iadl_conflicts(b3["domains"], b4["cognitive_iadls"], b3["overall_vci"]), [])
+            self.assertEqual(validators.language_triad_conflicts(b2["hemisphere_archetype"],
+                                                                 b3["domains"]["verbal_language"], b6), [])
 
     def test_local_redraw_repairs_conflict(self):
         sampler = DagSampler(BANK, "rehab_eligible")
@@ -785,6 +892,20 @@ MOCA_STRATA = {"moca22_25": (22, 25, "mild_vci"), "moca18_21": (18, 21, "mild_vc
 
 
 class TestMocaStrataQuota(unittest.TestCase):
+    def test_moca_population_floor_stays_in_gate1(self):
+        from engine.dag_sampler import Context
+        sampler = DagSampler(BANK, "rehab_eligible")
+        ctx = Context(rng=random.Random(42), locks=parse_conditions(["cognition.overall=major"]))
+        ctx.profile = sampler.sample(ctx.rng, ctx.locks)
+        # Preserve the full VCI band at proposal time. The eligibility filter rejects a low
+        # proposal by redrawing the whole profile, rather than resampling within 12-17.
+        self.assertEqual(sampler._moca_terms(ctx)[-2:], (8, 17))
+        ctx.profile["3_cognition"]["moca_total"] = 11
+        violations = validators.gate1(ctx.profile, sampler.elig, sampler.moca_band)
+        self.assertIn(("G1.7", "full"), [(v.rule, v.redraw) for v in violations])
+        wider = BANK.modes["clinical_spectrum"]["eligibility"]
+        self.assertNotIn("G1.7", [v.rule for v in validators.gate1(ctx.profile, wider, sampler.moca_band)])
+
     def test_moca_is_truncated_to_the_band_without_edge_heaping(self):
         """Joint redraw of (domain pattern, noise): scores stay in the band and no longer pile up on its edges.
 

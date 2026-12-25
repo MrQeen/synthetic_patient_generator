@@ -1,7 +1,7 @@
 """Layer 5 gates (Synthea-inspired multi-tier validation).
 
 Tier A (Evidence & Transition Integrity): enforced in ``EvidenceBank.audit()``.
-Tier B (Individual Lifecycle & Clinical State Invariants — Gate 1, rules G1.1-G1.11):
+Tier B (Individual Lifecycle & Clinical State Invariants — Gate 1, rules G1.1-G1.15):
   Each violation names the most upstream module to redraw locally (``REDRAW_ORDER``);
   the sampler redraws that module and everything downstream of it.
 Tier C (Population Realism / Clinical Quality Measures): enforced in ``diagnostics.py``.
@@ -46,10 +46,62 @@ RULES = {
     "G1.6": "acute inpatient phase excluded",
     "G1.7": "population-mode eligibility (mRS, aphasia, language, MoCA floor, allowed languages)",
     "G1.8": "lifecycle & social support (stroke onset age >= 25, caregiver age, living alone vs assist)",
-    "G1.9": "stroke syndrome, mRS descriptors (first-ever mild stroke: mRS <= 3), physical signs and shopping alignment",
+    "G1.9": "stroke syndrome, mRS descriptors (first-ever mild stroke: mRS <= 3), mRS <= 2 excludes delegated cognitive IADLs, "
+            "physical signs and shopping alignment",
     "G1.10": "awareness over_worried requires affective distress (depression or anxiety)",
     "G1.11": "major VCI after a mild index stroke needs a pathway (recurrence, SVD, strategic infarct, low reserve)",
+    "G1.12": "cognitive domain severity vs cognitive IADL independence (memory/executive/attention/visuospatial); "
+             "mild VCI never has money or medication done by others",
+    "G1.13": "verbal_language moderate+ needs a left-hemisphere lesion with aphasia >= mild, follow_up needs_slower_or_repeated "
+             "and word-finding/repair not rare",
+    "G1.14": "severe attention deficit vs full_session stamina and stable topic maintenance",
+    "G1.15": "no mRS 0 in a PSCI profile; first-ever mild index stroke without moderate/dependent physical assistance",
 }
+
+
+def domain_iadl_conflicts(doms: dict, iadl: dict, overall: str | None = None) -> list:
+    """G1.12: return human-readable conflicts between cognitive domain severity and the four cognitive IADLs.
+
+    Shared by the sampler (as a rejection rule) and Gate 1, so both apply exactly the same table:
+      memory severe          -> none of the four IADLs independent
+      memory moderate        -> appointments and medication not independent
+      executive severe       -> none of the four IADLs independent
+      attention severe       -> none of the four IADLs independent
+      visuospatial severe    -> shopping done_by_others
+      mild VCI               -> money and medication never done_by_others
+    """
+    out = []
+    indep = [k for k, v in iadl.items() if v == "independent"]
+    for dom in ("memory", "executive", "attention"):
+        if doms.get(dom) == "severe" and indep:
+            out.append(f"{dom} severe with independent {sorted(indep)}")
+    if doms.get("memory") == "moderate":
+        bad = [k for k in ("appointments", "medication") if iadl.get(k) == "independent"]
+        if bad:
+            out.append(f"memory moderate with independent {bad}")
+    if doms.get("visuospatial") == "severe" and iadl.get("shopping") != "done_by_others":
+        out.append(f"visuospatial severe with shopping {iadl.get('shopping')}")
+    if overall == "mild_vci":
+        bad = [k for k in HIGH_COMPLEXITY_IADLS if iadl.get(k) == "done_by_others"]
+        if bad:
+            out.append(f"mild VCI with {bad} done_by_others")
+    return out
+
+
+def language_triad_conflicts(arch: str, verbal: str, comm: dict) -> list:
+    """G1.13: verbal_language moderate+ is a comprehension-and-expression deficit; the communication fields must agree."""
+    out = []
+    if LEVEL_RANK.get(verbal, 0) < 2:
+        return out
+    if arch != "left_hemisphere":
+        out.append(f"verbal_language {verbal} with {arch} lesion (non-left lesions are capped at mild)")
+    if comm.get("aphasia") == "none":
+        out.append(f"verbal_language {verbal} with aphasia none")
+    if comm.get("follow_up") == "normal":
+        out.append(f"verbal_language {verbal} with normal follow_up")
+    if comm.get("word_finding_or_repair") == "rare":
+        out.append(f"verbal_language {verbal} with rare word-finding/repair")
+    return out
 
 
 @dataclass
@@ -272,8 +324,16 @@ def gate1(profile: dict, eligibility: dict | None = None, moca_band: dict | None
                 or rtw in ("not_ready", "ready_with_adjustments")
                 or any(b5[k] == "marked" for k in ("depression", "anxiety", "fatigue"))):
             out.append(Violation("G1.9", "mRS 0 (asymptomatic) incompatible with moderate+ cognitive/aphasia/mood burden, IADL support or RTW limitation", "2.mrs"))
-    if mrs <= 1 and (rtw in ("not_ready", "ready_with_adjustments") or n_others >= 1):
-        out.append(Violation("G1.9", f"mRS {mrs} <= 1 despite RTW limitation ({rtw}) or cognitive IADL done_by_others", "2.mrs"))
+    if mrs <= 1 and rtw in ("not_ready", "ready_with_adjustments"):
+        out.append(Violation("G1.9", f"mRS {mrs} <= 1 despite RTW limitation ({rtw})", "2.mrs"))
+    if mrs <= 2 and n_others >= 1:
+        rd_iadl = ("4" if b3["overall_vci"] == "mild_vci"
+                   else ("full" if (b1["caregiver_role"] == "none" or b2["nihss_score"] == 0) else "2.mrs"))
+        out.append(Violation(
+            "G1.9",
+            f"mRS {mrs} <= 2 (able to look after own affairs without assistance) incompatible with cognitive IADL done_by_others",
+            rd_iadl,
+        ))
     if mrs == 1 and (
         moca <= 20
         or sum(LEVEL_RANK[doms[d]] >= 2 for d in DOMAINS) >= 2
@@ -291,6 +351,28 @@ def gate1(profile: dict, eligibility: dict | None = None, moca_band: dict | None
         out.append(Violation("G1.9", f"mRS {mrs} >= 4 requires shopping done_by_others (got {iadl['shopping']})", "4"))
     if b4["need_assistance_level"] in ("moderate_assist", "dependent_physical") and iadl["shopping"] == "independent":
         out.append(Violation("G1.9", f"{b4['need_assistance_level']} physical BADL with independent shopping", "4"))
+
+    if mrs == 0:
+        out.append(Violation("G1.15", "mRS 0 (no symptoms at all) impossible in a PSCI profile with recorded cognitive impairment",
+                             "2.mrs"))
+    if (b2["nihss_severity"] == "mild" and b2["recurrence"] == "first_ever"
+            and b4["need_assistance_level"] in ("moderate_assist", "dependent_physical")):
+        out.append(Violation("G1.15", f"first-ever mild index stroke (NIHSS {b2['nihss_score']}) with "
+                                      f"{b4['need_assistance_level']} physical BADL", "4"))
+
+    # G1.12 domain severity vs cognitive IADLs
+    for msg in domain_iadl_conflicts(doms, iadl, b3["overall_vci"]):
+        out.append(Violation("G1.12", msg, "4"))
+
+    # G1.13 language triad
+    for msg in language_triad_conflicts(arch, doms["verbal_language"], b6):
+        out.append(Violation("G1.13", msg, "full" if arch != "left_hemisphere" else "6"))
+
+    # G1.14 severe attention vs stamina / topic maintenance
+    if doms["attention"] == "severe" and b6["conversational_stamina"] == "full_session":
+        out.append(Violation("G1.14", "severe attention deficit with full_session conversational stamina", "6"))
+    if doms["attention"] == "severe" and b6["topic_maintenance"] == "stable":
+        out.append(Violation("G1.14", "severe attention deficit with stable topic maintenance", "6"))
 
     # G1.10 over_worried awareness requires depression or anxiety
     if b7["awareness"] == "over_worried" and b5["depression"] == "none" and b5["anxiety"] == "none":

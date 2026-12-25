@@ -89,6 +89,20 @@ def _infer_axis_token(raw_val, allowed: tuple[str, ...], prefix_map: tuple[tuple
     return None
 
 
+def add_impairment_level(profile: dict) -> None:
+    """Give a profile sampled before 2026-12-26 its three-level label (mild, moderate, major), as the generator derives it.
+
+    The cut-offs are a definition of this study (cognition.impairment_level in the generator's evidence bank)."""
+    c3 = profile.get("3_cognition")
+    if not isinstance(c3, dict) or c3.get("impairment_level"):
+        return
+    status, moca = c3.get("overall_vci"), c3.get("moca_total")
+    if status == "major_vci":
+        c3["impairment_level"] = "major"
+    elif status == "mild_vci" and isinstance(moca, int):
+        c3["impairment_level"] = "moderate" if moca <= 21 else "mild"
+
+
 def enrich_stratum(profile: dict) -> dict:
     """Ensure `stratum` always carries explicit Axis A (stroke_severity), Axis B (cognitive_status), phase, and cell."""
     raw_stratum = profile.get("stratum") if isinstance(profile.get("stratum"), dict) else {}
@@ -491,6 +505,7 @@ class ProfileTranslator:
         if not isinstance(profile, dict) or not all(k in profile for k in SECTION_KEYS):
             raise TranslationError("input is not a single synthetic profile (missing one of the seven blocks)")
         profile = case_content(profile)
+        add_impairment_level(profile)
         out = copy.deepcopy(profile)
         records = []
         calls_before = self.api_calls

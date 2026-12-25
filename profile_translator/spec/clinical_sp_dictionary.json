@@ -164,16 +164,21 @@
         "source": "manual_seed (Claude, 2026-12-05; clinical expert review pending)"
       }
     },
-    "3_cognition.overall_vci": {
-      "mild_vci": {
-        "phrase": "Mild vascular cognitive impairment (mild post-stroke thinking difficulties): noticeable problems in one or more thinking areas, but everyday independence is largely kept with extra effort, reminders or simple strategies.",
+    "3_cognition.impairment_level": {
+      "mild": {
+        "phrase": "Mild cognitive impairment (mild post-stroke thinking difficulties): noticeable problems in one or more thinking areas, but everyday independence is largely kept with extra effort, reminders or simple strategies.",
         "status": "seed_v0.1.0",
-        "source": "manual_seed (Claude, 2026-12-05; clinical expert review pending)"
+        "source": "study definition 2026-12-26; clinical expert review pending"
       },
-      "major_vci": {
-        "phrase": "Major vascular cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
+      "moderate": {
+        "phrase": "Moderate cognitive impairment (moderate post-stroke thinking difficulties): clear problems, usually in more than one thinking area; most everyday activities are still managed, often with reminders or checks from others, and one of them, such as the shopping, may have been taken over by someone else.",
         "status": "seed_v0.1.0",
-        "source": "manual_seed (Claude, 2026-12-05; clinical expert review pending)"
+        "source": "study definition 2026-12-26; clinical expert review pending"
+      },
+      "major": {
+        "phrase": "Major cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
+        "status": "seed_v0.1.0",
+        "source": "study definition 2026-12-26; clinical expert review pending"
       }
     },
     "3_cognition.domains.executive": {

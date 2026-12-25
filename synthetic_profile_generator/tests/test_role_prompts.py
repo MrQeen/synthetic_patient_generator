@@ -33,7 +33,7 @@ class RolePromptTests(unittest.TestCase):
 
     def test_dictionary_coverage_and_every_value_reaches_its_audience(self):
         assets = PromptAssets.load()
-        self.assertEqual(check_dictionary(), (32, 105))
+        self.assertEqual(check_dictionary(), (32, 106))
         audience = {it["fields"][0]: s["audience"] for s in assets.layout["sections"] for it in s["items"]
                     if it["format"].startswith("dictionary")}
         for path, terms in assets.dictionary["entries"].items():
@@ -134,6 +134,17 @@ class RolePromptTests(unittest.TestCase):
             with redirect_stderr(io.StringIO()):
                 self.assertEqual(synthetic.main(["--out", str(dest / "manifest.json"), "--role-prompts-dir", str(dest)]), 2)
             self.assertEqual((dest / "notes.txt").read_bytes(), b"keep me")
+
+    def test_overall_level_has_three_levels_and_older_profiles_get_theirs(self):
+        assets = PromptAssets.load()
+        profile = copy.deepcopy(self.profile)
+        for status, moca, level in (("mild_vci", 24, "Mild"), ("mild_vci", 19, "Moderate"), ("major_vci", 14, "Major")):
+            profile["3_cognition"].update(overall_vci=status, moca_total=moca)
+            profile["3_cognition"].pop("impairment_level", None)
+            for text in assets.render(profile).values():
+                self.assertIn(f"- Overall level: {level} cognitive impairment (", text)
+                self.assertNotIn("vascular cognitive impairment", text)
+            self.assertNotIn("impairment_level", profile["3_cognition"])
 
     def test_published_example_regenerates_from_seed(self):
         with tempfile.TemporaryDirectory() as tmp:

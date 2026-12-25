@@ -5,6 +5,8 @@ import datetime as _dt
 import json
 from pathlib import Path
 
+from .validators import impairment_level
+
 BLOCK_TITLES = {
     "1_basic_info": "1. Basic Info & Cognitive Reserve",
     "2_stroke_severity_course": "2. Stroke Severity & Course [Axis A]",
@@ -194,7 +196,7 @@ def _role_notes(p):
         f"Stroke and course: {b2['subtype']}, {b2['recurrence'].replace('_', ' ')}, {timing_str}; "
         f"index NIHSS {b2['nihss_score']} ({b2['nihss_severity']}), current mRS {b2['mrs_current']}; "
         f"lesion archetype: {b2['hemisphere_archetype'].replace('_', ' ')}; residual signs: {signs_str}.",
-        f"Cognition: {b3['overall_vci'].replace('_vci', ' VCI')} (MoCA {b3['moca_total']}), "
+        f"Cognition: {impairment_level(b3['overall_vci'], b3['moca_total'])} cognitive impairment (MoCA {b3['moca_total']}), "
         f"impaired domains: {', '.join(impaired) or 'none'}; "
         f"intact domains: {', '.join(intact) or 'none'}; trajectory {b3['trajectory']}.",
         f"Daily-life function: physical BADL {b4['need_assistance_level'].replace('_', ' ')}; "
@@ -288,7 +290,7 @@ def simulator_case(p: dict, meta: dict, reference_year: int) -> dict:
         "id": f"synthetic_{case_id}",
         "title": f"Synthetic PSCI profile {p['id']} (draft)",
         "summary": (f"An English-language rehabilitation case for {article} {b1['age']}-year-old "
-                    f"stroke survivor with {b3['overall_vci'].replace('_vci', ' VCI')} and "
+                    f"stroke survivor with {impairment_level(b3['overall_vci'], b3['moca_total'])} cognitive impairment and "
                     f"a simulated MoCA score of {b3['moca_total']}. The session explores "
                     "one everyday goal chosen by the patient."),
         "patient_profile": {

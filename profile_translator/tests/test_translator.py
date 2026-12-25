@@ -25,7 +25,7 @@ import translate as cli  # noqa: E402
 from core import renderer, scale_templates  # noqa: E402
 from core.linter import find_gendered_words, lint_phrase  # noqa: E402
 from core.llm_reviewer import EvidenceBank, LLMError, OpenRouterClient, _fallback_params, find_api_key  # noqa: E402
-from core.translator import (SECTION8_KEY, SECTION_KEYS, DictionaryStore, UnresolvedValueError,  # noqa: E402
+from core.translator import (SECTION8_KEY, SECTION_KEYS, DictionaryStore, ProfileTranslator, UnresolvedValueError,  # noqa: E402
                              case_content, enrich_stratum, get_path, iter_leaves,
                              load_generator_vocabulary, load_json)
 import fixtures as test_fixtures  # noqa: E402
@@ -115,11 +115,11 @@ class TempWorkspaceMixin:
 
 
 class TestDictionaryAndRouting(unittest.TestCase):
-    def test_routing_declares_all_60_clinical_leaves(self):
-        self.assertEqual(len(ROUTING["fields"]), 64)
+    def test_routing_declares_all_61_clinical_leaves(self):
+        self.assertEqual(len(ROUTING["fields"]), 65)
         clinical_fields = [p for p in ROUTING["fields"] if p.split(".", 1)[0] in SECTION_KEYS]
         persona_38_fields = [p for p in ROUTING["fields"] if p.startswith(SECTION8_KEY + ".")]
-        self.assertEqual(len(clinical_fields), 60)
+        self.assertEqual(len(clinical_fields), 61)
         self.assertEqual(len(persona_38_fields), 4)
         for name, prof in profiles():
             leaves = [p for b in SECTION_KEYS for p, _ in iter_leaves(prof[b], b)]
@@ -127,7 +127,7 @@ class TestDictionaryAndRouting(unittest.TestCase):
         tiers = {}
         for f in ROUTING["fields"].values():
             tiers[f["tier"]] = tiers.get(f["tier"], 0) + 1
-        self.assertEqual(tiers, {"0A": 11, "0B": 5, "0C": 13, "1": 3, "2": 32})
+        self.assertEqual(tiers, {"0A": 11, "0B": 6, "0C": 13, "1": 3, "2": 32})
 
     def test_dictionary_covers_every_generator_tier2_value_and_passes_linter(self):
         vocab = load_generator_vocabulary(WORKSPACE)
@@ -144,8 +144,20 @@ class TestDictionaryAndRouting(unittest.TestCase):
                 self.assertIsNotNone(entry, f"dictionary misses {path}={value}")
                 self.assertEqual(lint_phrase(entry["phrase"], path, value), [], f"{path}={value}")
                 n += 1
-        self.assertGreaterEqual(n, 105)
+        self.assertGreaterEqual(n, 106)
         self.assertEqual(store.sentinels("2_stroke_severity_course.strategic_location"), ["none"])
+
+    def test_overall_level_has_three_levels_and_older_profiles_get_theirs(self):
+        translator = ProfileTranslator(ROUTING, DictionaryStore(MODULE_DIR / "spec" / "clinical_sp_dictionary.json"))
+        for status, moca, level in (("mild_vci", 22, "Mild"), ("mild_vci", 21, "Moderate"), ("major_vci", 17, "Major")):
+            raw = copy.deepcopy(test_fixtures._BASE_PROFILE)
+            raw["3_cognition"].update(overall_vci=status, moca_total=moca)
+            raw["3_cognition"].pop("impairment_level", None)
+            before = copy.deepcopy(raw)
+            out, _ = translator.translate(raw)
+            self.assertEqual(raw, before)
+            self.assertTrue(out["3_cognition"]["impairment_level"].startswith(f"{level} cognitive impairment ("))
+            self.assertEqual(out["3_cognition"]["overall_vci"], status)
 
     def test_key_clinical_definitions_are_explicit(self):
         store = DictionaryStore(MODULE_DIR / "spec" / "clinical_sp_dictionary.json")
@@ -284,7 +296,7 @@ class TestBatchOffline(unittest.TestCase, TempWorkspaceMixin):
             self.assertIs(type(tr["2_stroke_severity_course"]["time_since_stroke_years"]), float)
             _, audit = self.translator.translate(prof, diagnostics=True)
             self.assertEqual(audit["api_calls"], 0)
-            self.assertEqual(audit["clinical_leaf_count"], 60)
+            self.assertEqual(audit["clinical_leaf_count"], 61)
             self.assertEqual(audit["unregistered_fields"], [])
 
     def test_old_metadata_is_filtered_without_rewriting_clinical_extensions(self):

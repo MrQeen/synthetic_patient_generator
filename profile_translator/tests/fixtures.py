@@ -1,4 +1,4 @@
-"""Deterministic synthetic 60-leaf Stage-1 fixtures when `synthetic_profile_generator/output/profile` is absent."""
+"""Deterministic synthetic 61-leaf Stage-1 fixtures when `synthetic_profile_generator/output/profile` is absent."""
 from __future__ import annotations
 
 import copy
@@ -40,6 +40,7 @@ _BASE_PROFILE = {
     },
     "3_cognition": {
         "overall_vci": "mild_vci",
+        "impairment_level": "mild",
         "major_vci_pathway": ["not_applicable"],
         "domains": {
             "executive": "mild",
@@ -90,7 +91,7 @@ _BASE_PROFILE = {
 
 
 def build_synthetic_profiles(count: int = 10) -> list[dict]:
-    """Build `count` valid 60-leaf raw Stage-1 profiles for standalone test runs."""
+    """Build `count` valid 61-leaf raw Stage-1 profiles for standalone test runs."""
     items: list[dict] = []
     for idx in range(1, count + 1):
         p = copy.deepcopy(_BASE_PROFILE)
@@ -117,6 +118,7 @@ def build_synthetic_profiles(count: int = 10) -> list[dict]:
             p["3_cognition"]["moca_total"] = 20 + (idx % 5)
         else:
             p["3_cognition"]["moca_total"] = 18 + (idx % 8)
+        p["3_cognition"]["impairment_level"] = "moderate" if p["3_cognition"]["moca_total"] <= 21 else "mild"
         items.append(p)
     return items
 

@@ -21,6 +21,8 @@
 #   moca18_21  MoCA 18-21, overall_vci = mild_vci
 #   moca12_17  MoCA 12-17, overall_vci = major_vci (12 is the rehab_eligible MoCA floor; the explicit lock keeps
 #              the stratum at 12-17 if the file is run with population_mode clinical_spectrum)
+#   The profile states these strata as mild, moderate and major cognitive impairment (3_cognition.impairment_level),
+#   a definition of this study. See cognition.impairment_level in the evidence bank.
 #   Cut 21/22: optimal post-stroke screening cut-off in a meta-analysis of 24 studies, 4,231 patients (Wei 2023,
 #   Int J Stroke, doi 10.1177/17474930231178660); pooled sensitivity 0.84 and specificity 0.78 at < 22 (Lees 2014,
 #   Stroke, doi 10.1161/STROKEAHA.114.005842); separates moderate-severe VCI (>= 3 impaired domains) in Singapore

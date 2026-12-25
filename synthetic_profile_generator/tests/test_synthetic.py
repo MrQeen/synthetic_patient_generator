@@ -954,6 +954,22 @@ class TestMocaStrataQuota(unittest.TestCase):
                 self.assertEqual(p["2_stroke_severity_course"]["phase"], phase)
                 self.assertEqual(p["3_cognition"]["overall_vci"], vci)
                 self.assertTrue(lo <= p["3_cognition"]["moca_total"] <= hi, (cell_id, p["3_cognition"]["moca_total"]))
+                self.assertEqual(p["3_cognition"]["impairment_level"],
+                                 {"moca22_25": "mild", "moca18_21": "moderate", "moca12_17": "major"}[stratum])
+
+    def test_impairment_level_cuts_and_locks(self):
+        for status, moca, level in (("mild_vci", 25, "mild"), ("mild_vci", 22, "mild"), ("mild_vci", 21, "moderate"),
+                                    ("mild_vci", 18, "moderate"), ("major_vci", 17, "major"), ("major_vci", 8, "major")):
+            self.assertEqual(validators.impairment_level(status, moca), level)
+        self.assertEqual(BANK.params["cognition.impairment_level"]["prior"]["moderate_moca_max"],
+                         validators.DEFAULT_MODERATE_MOCA_MAX)
+        profiles, _ = generate(BANK, [("moderate", parse_conditions(["cognition.level=moderate"]), 20)], seed=5)
+        for p in profiles:
+            self.assertEqual(p["3_cognition"]["overall_vci"], "mild_vci")
+            self.assertTrue(18 <= p["3_cognition"]["moca_total"] <= 21)
+        for where in (["cognition.level=moderate", "cognition.overall=major"], ["cognition.level=mild", "cognition.moca<=21"]):
+            with self.assertRaises(ConditionError):
+                generate(BANK, [("x", parse_conditions(where), 1)], seed=5)
 
 
 if __name__ == "__main__":

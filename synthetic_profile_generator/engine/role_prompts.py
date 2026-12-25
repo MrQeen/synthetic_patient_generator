@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import prompt_scales
+from .validators import impairment_level
 
 ASSETS = Path(__file__).resolve().parents[1] / "prompt_assets"
 DEFAULT_SCENARIO = "check_in_general"
@@ -154,6 +155,11 @@ class PromptAssets:
         for s in self.layout["sections"]:
             if not isinstance(profile.get(s["block"]), dict):
                 raise ValueError(f"{profile['id']}: missing profile block {s['block']}")
+        cognition = profile["3_cognition"]
+        if "impairment_level" not in cognition and {"overall_vci", "moca_total"} <= set(cognition):
+            # Profiles saved before the three-level label was added.
+            level = impairment_level(cognition["overall_vci"], cognition["moca_total"])
+            profile = {**profile, "3_cognition": {**cognition, "impairment_level": level}}
         names = _names(profile)
         sc = self.scenario
 

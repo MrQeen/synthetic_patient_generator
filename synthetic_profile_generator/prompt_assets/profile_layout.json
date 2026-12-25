@@ -2,6 +2,7 @@
   "layout_version": "1.0.0",
   "hidden_fields": [
     "2_stroke_severity_course.chronic_subphase",
+    "3_cognition.overall_vci",
     "3_cognition.major_vci_pathway",
     "7_self_perception.salient_bottleneck_hints"
   ],
@@ -48,7 +49,7 @@
       "audience": "shared",
       "block": "3_cognition",
       "items": [
-        {"label": "Overall level", "format": "dictionary", "fields": ["3_cognition.overall_vci"]},
+        {"label": "Overall level", "format": "dictionary", "fields": ["3_cognition.impairment_level"]},
         {"label": "Executive function", "format": "dictionary", "fields": ["3_cognition.domains.executive"]},
         {"label": "Attention and processing speed", "format": "dictionary", "fields": ["3_cognition.domains.attention"]},
         {"label": "Memory", "format": "dictionary", "fields": ["3_cognition.domains.memory"]},

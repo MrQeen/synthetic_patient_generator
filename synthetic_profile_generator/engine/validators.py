@@ -35,6 +35,16 @@ ETHNICITY_ALLOWED_LANGUAGES = {
 DEFAULT_PATHWAY_RULE = {"applies_to_nihss_severity": ["mild"], "low_reserve_age": 75, "low_reserve_education_max": 6}
 REDRAW_ORDER = ("full", "2.mrs", "2.residual_signs", "3.moca", "4", "6", "7")
 DEFAULT_MOCA_BAND = {"mild_vci": (18, 25), "major_vci": (0, 17)}
+DEFAULT_MODERATE_MOCA_MAX = 21
+
+
+def impairment_level(overall_vci: str, moca: int, moderate_moca_max: int = DEFAULT_MODERATE_MOCA_MAX) -> str:
+    """The three-level label shown in the profile. A definition of this study: see cognition.impairment_level in the
+    evidence bank. It reads the VCI status and the MoCA total and feeds back into no sampling or Gate 1 rule."""
+    if overall_vci == "major_vci":
+        return "major"
+    return "moderate" if moca <= moderate_moca_max else "mild"
+
 
 RULES = {
     "G1.1": "lesion side vs hemiparesis side, spatial neglect (needs visuospatial >= moderate) and aphasia; "

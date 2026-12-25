@@ -59,6 +59,7 @@ FIELD_VALUES = {
                                                       "posterior_circulation"},
     "2_stroke_severity_course.strategic_location": {"left_frontotemporal", "left_thalamus", "right_parietal", "none"},
     "3_cognition.overall_vci": {"mild_vci", "major_vci"},
+    "3_cognition.impairment_level": {"mild", "moderate", "major"},
     "3_cognition.major_vci_pathway": {"index_stroke_moderate_or_severe", "recurrent_stroke", "small_vessel_disease",
                                       "strategic_infarct", "low_cognitive_reserve", "not_applicable"},
     "3_cognition.trajectory": {"improving", "stable", "declining"},
@@ -100,6 +101,7 @@ FIELD_ALIASES = {
     "2_stroke_severity_course.mrs": "2_stroke_severity_course.mrs_current",
     "2_stroke_severity_course.hemisphere": "2_stroke_severity_course.hemisphere_archetype",
     "3_cognition.overall": "3_cognition.overall_vci",
+    "3_cognition.level": "3_cognition.impairment_level",
     "3_cognition.moca": "3_cognition.moca_total",
     "3_cognition.pathway": "3_cognition.major_vci_pathway",
     "2_stroke_severity_course.strategic": "2_stroke_severity_course.strategic_location",
@@ -998,6 +1000,18 @@ class DagSampler:
             parents=[f"{B}.domains", "1_basic_info.education_years", "1_basic_info.age", f"{B}.overall_vci"],
             extra_specs=[slope_spec] if slope_spec else [], locked=locked))
 
+        # Derived label, no random draw, so seeded profiles stay as they were apart from this field.
+        path = f"{B}.impairment_level"
+        spec = self.bank.params["cognition.impairment_level"]["prior"]
+        level = validators.impairment_level(c["overall_vci"], moca, spec["moderate_moca_max"])
+        lock = ctx.locks.get(path)
+        if lock and not lock.match(level):
+            raise Restart(path)
+        self._set(ctx, path, level, self._prov_entry(
+            "cognition.impairment_level", [(1.0, spec)],
+            f"deterministic: major if major_vci, else moderate if MoCA <= {spec['moderate_moca_max']}, else mild",
+            parents=[f"{B}.overall_vci", f"{B}.moca_total"], locked=bool(lock)))
+
     # ---------------------------------------------------------- block 4
     def _block4(self, ctx):
         rng, B = ctx.rng, "4_daily_life_func"
@@ -1382,6 +1396,15 @@ class DagSampler:
             raise ConditionError(f"{lock.describe()} is below the MoCA floor {self.elig['moca_floor']} for {self.mode}")
         pw = locks.get("3_cognition.major_vci_pathway")
         ov = locks.get("3_cognition.overall_vci")
+        level = locks.get("3_cognition.impairment_level")
+        if level:
+            cut = self.bank.params["cognition.impairment_level"]["prior"]["moderate_moca_max"]
+            band = self.bank.params["cognition.moca_synthesis"]["prior"]["band"]
+            if not any(level.match(validators.impairment_level(status, score, cut))
+                       for status, (low, high) in band.items() if ov is None or ov.match(status)
+                       for score in range(max(low, self.elig["moca_floor"]), high + 1)
+                       if lock is None or lock.match(score)):
+                raise ConditionError(f"{level.describe()} contradicts the VCI or MoCA lock")
         sev = locks.get("2_stroke_severity_course.nihss_severity")
         if pw and ov and ov.values == ("mild_vci",) and "not_applicable" not in pw.values:
             raise ConditionError("a major_vci_pathway lock needs overall_vci=major_vci (mild VCI has no pathway)")

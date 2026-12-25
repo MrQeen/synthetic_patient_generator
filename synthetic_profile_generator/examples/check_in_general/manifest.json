@@ -8,8 +8,8 @@
       "category": "check_in",
       "mode": "new_activity",
       "max_rounds": 10,
-      "patient_sha256": "e3313169d95a739b84ee82b72983d4b4a65f817a5213cf87a0c58cb56357717f",
-      "therapist_sha256": "f7401ea0db482ce40824a6435adb27e98232262aa5401634181fef5bb2903de5"
+      "patient_sha256": "6fd656f13c413e03df959f5063d30748e57e4b1fe489f4ecddf087f4393ca243",
+      "therapist_sha256": "10eae85aaf8a41c9f915dbac0f3c3aa91f2d91b04dda89cbc51ec4d2c6325344"
     }
   ]
 }

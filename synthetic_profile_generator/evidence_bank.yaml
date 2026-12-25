@@ -2025,6 +2025,20 @@ parameters:
         ≥50, 11,371 cognitively normal US participants. Direct coefficient, transported to nonacute stroke. Model applies
         reserve_per_year × (education_years minus existing prior centre) and existing prior cap. Under age 50 retain prior
         slope. Not the +1 scoring adjustment for low education in Dong 2016 and not a Chinese or Singapore-specific coefficient.
+  cognition.impairment_level:
+    field: 3_cognition.impairment_level
+    kind: rule
+    note: Three-level label of cognitive impairment shown in the profile (mild, moderate, major). Derived after the MoCA
+      total; no sampling or Gate 1 rule reads it.
+    prior:
+      source: EXPERT_PRIOR
+      tier: 4
+      expert_review_required: true
+      moderate_moca_max: 21
+      note: Study-specific definition, 2026-12-26. major = major_vci (MoCA 17 or below); moderate = mild_vci with MoCA
+        18-21; mild = mild_vci with MoCA 22-25. Same cut-offs as the MoCA strata of quota_2x3x2_moca_strata.yaml. These
+        are not the bands of the MoCA publisher (18-25 mild, 10-17 moderate, below 10 severe), and VICCCS-2 has no moderate
+        level of VCI, so neither may be cited as the source. The moderate level keeps the everyday-function rules of mild_vci.
   cognition.trajectory:
     field: 3_cognition.trajectory
     kind: table

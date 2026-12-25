@@ -55,7 +55,7 @@ Sections 3.1 to 3.3 are the project and clinical team's assessment record of the
 - Other health: High blood pressure (hypertension); high blood cholesterol or lipids (hyperlipidaemia); diabetes.
 
 ## 3.3 Cognitive profile (also given to the therapist)
-- Overall level: Mild vascular cognitive impairment (mild post-stroke thinking difficulties): noticeable problems in one or more thinking areas, but everyday independence is largely kept with extra effort, reminders or simple strategies.
+- Overall level: Moderate cognitive impairment (moderate post-stroke thinking difficulties): clear problems, usually in more than one thinking area; most everyday activities are still managed, often with reminders or checks from others, and one of them, such as the shopping, may have been taken over by someone else.
 - Executive function: Executive function intact: planning, organising and switching between tasks are not recorded as impaired.
 - Attention and processing speed: Mildly reduced attention and processing speed: takes in information a little more slowly and sometimes loses track when several things are said at once or with background distraction.
 - Memory: Mildly reduced memory: sometimes forgets recent details, such as what was said earlier, where something was put or an upcoming appointment; a reminder or cue usually brings it back.

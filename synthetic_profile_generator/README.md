@@ -4,7 +4,7 @@ Generate a fictional patient with post-stroke cognitive impairment (PSCI) and tw
 
 ## Generate a prompt pair
 
-From this directory, use Python 3.10 or later. This example generates one case with mild vascular cognitive impairment and a personal narrative for an everyday-functioning check-in.
+From this directory, use Python 3.10 or later. This example generates one case with moderate cognitive impairment (MoCA 20; `cognition.overall=mild` is the VCI status and covers the mild and moderate levels) and a personal narrative for an everyday-functioning check-in.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -33,7 +33,7 @@ The [clinical/SP dictionary](prompt_assets/clinical_sp_dictionary.json) maps a *
 | 3.1–3.3 · Basic information, stroke course and cognitive assessment | Included | Included |
 | 3.4–3.7 · Daily life, associated difficulties, the patient's own view and communication | Included | Withheld |
 
-The [dictionary coverage check](render_prompts.py) verifies all **105 phrases across 32 categorical fields**. Each entry contains the English phrase for one field and value.
+The [dictionary coverage check](render_prompts.py) verifies all **106 phrases across 32 categorical fields**. Each entry contains the English phrase for one field and value.
 
 The [score templates](engine/prompt_scales.py) distinguish NIHSS at stroke onset, current mRS and MoCA at screening. Empty narrative slots and fields used only to control sampling are omitted. With `--with-persona`, the nine narrative slots enter their assigned sections. Additional persona details such as daily routines are available in the case JSON. The [patient template](prompt_assets/patient_template.txt), [therapist template](prompt_assets/therapist_template.txt) and [scenario files](prompt_assets/scenarios/) supply the role instructions and activity. An unknown value for a dictionary field raises an error naming the field and value.
 
@@ -151,6 +151,7 @@ python synthetic.py --mode quota --quota-file presets/quota_diverse_10.yaml --wi
 
 - 卒中组：`mild_stroke` 为发病时 NIHSS 0–4；`modsev_stroke` 为 NIHSS ≥ 5，每格固定 7 例 NIHSS 5–15 加 3 例 NIHSS ≥ 16（同一个 `id` 写两行）。
 - MoCA 层：`moca22_25` 和 `moca18_21` 属于 mild_vci，用单侧锁 `cognition.moca: '>=22'` / `'<=21'` 分开；`moca12_17` 属于 major_vci，预设显式锁定 `cognition.moca` ≥ 12，因此 `clinical_spectrum` 模式也保留 12 分下限。各层按筛查分数划分，仅用于抽样。
+- 档案里写明的总体认知水平 `3_cognition.impairment_level` 与三层对应：22–25 为 mild，18–21 为 moderate，12–17（`major_vci`）为 major。这是本研究自己的定义，不是 MoCA 发布方的分级，也不是 VICCCS-2 的诊断分级；moderate 仍沿用 `mild_vci` 的日常功能规则。可用 `--where cognition.level=moderate` 锁定。
 - 切点的临床依据（含 DOI）写在该文件开头的注释里。原来的 3×2 设计仍可用 `presets/quota_3x2_backbone.yaml`。
 
 ```bash

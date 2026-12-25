@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .exporters import public_profile
+from .validators import impairment_level
 
 import yaml
 
@@ -1200,7 +1201,7 @@ def build_llm_prompt(profile: dict, bank: ExemplarBank, k: int = 5) -> dict:
     hard_constraints = [
         f"Demographics: age {b1['age']}, {b1['sex']}, ethnicity {b1['ethnicity']}, education {b1['education_years']} years, married={b1['married']}, living_with_family={b1['living_with_family']}, living_with_helper={b1['living_with_helper']}, caregiver_role={b1['caregiver_role']}.",
         f"Stroke: {b2['subtype']} ({b2['recurrence']}), {b2['phase']} ({b2['time_since_stroke_months']} months), index NIHSS {b2['nihss_score']}, current mRS {b2['mrs_current']}, lesion {b2['hemisphere_archetype']}, signs={b2['residual_physical_signs']}.",
-        f"Cognition: {b3['overall_vci']}, MoCA {b3['moca_total']}, domains={b3['domains']}, trajectory={b3['trajectory']}.",
+        f"Cognition: {impairment_level(b3['overall_vci'], b3['moca_total'])} cognitive impairment, MoCA {b3['moca_total']}, domains={b3['domains']}, trajectory={b3['trajectory']}.",
         f"Daily-life function: BADL={b4['need_assistance_level']}, cognitive_iadls={b4['cognitive_iadls']}, rtw_readiness={b4['rtw_readiness']}.",
         f"Mood & symptoms: depression={b5['depression']}, anxiety={b5['anxiety']}, fatigue={b5['fatigue']}, sleep_disturbance={b5['sleep_disturbance']}.",
         f"Communication: aphasia={b6['aphasia']}, word_finding={b6['word_finding_or_repair']}, follow_up={b6['follow_up']}, stamina={b6['conversational_stamina']}, turn_length={b6['turn_length']}.",

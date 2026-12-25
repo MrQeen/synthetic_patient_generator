@@ -40,7 +40,7 @@ This repository integrates the full two-module pipeline:
    - Samples by quota, by query (`--where`) or without quota targets (`--mode natural`). All modes apply Gate 1.
    - Supports optional Gate 2 non-identity screening and Stage 2 persona generation with [authoring examples](synthetic_profile_generator/persona_exemplars.yaml) and consistency checks `P2.1`–`P2.7`.
 2. **[`profile_translator/`](profile_translator/README.md) — Clinical Dictionary + Mandatory Section 3.8 Narrative & Agenda Translator (`v0.1.0`)**
-   - Translates all 32 categorical clinical fields into natural actor/clinician English via a **105-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA), and strips internal Stage-1 sampling hints (`7_self_perception.salient_bottleneck_hints`) from the translated output.
+   - Translates all 32 categorical clinical fields into natural actor/clinician English via a **106-entry Gate-A-verified dictionary** ([`clinical_sp_dictionary.json`](profile_translator/spec/clinical_sp_dictionary.json)) plus deterministic score templates (acute-onset NIHSS, current mRS, screening MoCA), and strips internal Stage-1 sampling hints (`7_self_perception.salient_bottleneck_hints`) from the translated output.
    - **Mandatorily generates and validates all 13 personal narrative fields**—the 9 clinical-block narrative fields plus all 4 **Section 3.8** fields stored under **`8_personal_routines_and_style`** (`everyday_rhythm`, `familiar_moment`, `habitual_outlook`, `interpersonal_style`)—and derives **0–5 private `patient_agenda` priorities** using OpenAI (`OPENAI_API_KEY`, default `gpt-4o` with Strict Structured Outputs), OpenRouter (`OPENROUTER_API_KEY`), or deterministic offline templates (`--persona-mode local`).
    - Renders and splices `# 3 Patient profile` and `[Patient Agenda]` directly from `<case>.translated.json` while enforcing strict patient/therapist information asymmetry: **`3.1`–`3.8` (`3.8` is ALWAYS mandatorily generated and never optional or omitted) + `[Patient Agenda]` in `patient.txt`**, versus **shared `3.1`–`3.3` only in `therapist.txt`** (strictly withholding `3.4`–`3.8` and `[Patient Agenda]`).
 
@@ -144,9 +144,11 @@ An acute NIHSS band does not fix the VCI category in the generator. For a mild i
 |---|---|---|
 | A, stroke group | `mild_stroke` | Index NIHSS 0–4 |
 | A, stroke group | `modsev_stroke` | Index NIHSS ≥ 5, written into the quota as NIHSS 5–15 and NIHSS ≥ 16 in a fixed 7:3 mix |
-| B, MoCA stratum | `moca22_25` | MoCA 22–25, `mild_vci` |
-| B, MoCA stratum | `moca18_21` | MoCA 18–21, `mild_vci` |
-| B, MoCA stratum | `moca12_17` | MoCA 12–17, `major_vci` (12 is the `rehab_eligible` MoCA floor) |
+| B, MoCA stratum | `moca22_25` | MoCA 22–25, `mild_vci`; mild cognitive impairment in the profile |
+| B, MoCA stratum | `moca18_21` | MoCA 18–21, `mild_vci`; moderate cognitive impairment in the profile |
+| B, MoCA stratum | `moca12_17` | MoCA 12–17, `major_vci` (12 is the `rehab_eligible` MoCA floor); major cognitive impairment in the profile |
+
+**Three levels of cognitive impairment.** Every profile states its overall level in `3_cognition.impairment_level`: `mild` (MoCA 22–25), `moderate` (MoCA 18–21) or `major` (`major_vci`, MoCA 17 or below). This is a definition of this study. It is not taken from the MoCA publisher, whose bands are 18–25 mild, 10–17 moderate and below 10 severe, nor from VICCCS-2, which has no moderate level. The label is derived after sampling and changes no other value: a moderate profile still follows the everyday-function rules of `mild_vci`. `overall_vci` stays in the JSON as a sampler code and no longer appears in the prompts. Lock the level with `--where cognition.level=moderate`.
 
 The MoCA strata group screening scores for sampling. `stroke_severity` (three NIHSS bands) and `cognitive_status` (mild / major VCI) stay in every `stratum` as descriptive fields. The cut-offs and their clinical sources are listed in [`presets/quota_2x3x2_moca_strata.yaml`](synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml). This design replaced the earlier 3 stroke severities × 2 cognitive statuses × 2 phases default on 2026-12-18. The earlier cell names (e.g. `mild_stroke_major_vci`) remain valid for `--stratum`.
 
@@ -324,7 +326,8 @@ The offline command at the top of this page produces `output/readme_example/tran
     "residual_physical_problems": "Residual physical difficulties include unsteady walking balance, especially on uneven ground or turns; mildly slurred speech that becomes clearer when speaking more slowly. Walks short distances with a walking stick and needs steadying help for stairs or longer trips."
   },
   "3_cognition": {
-    "overall_vci": "Major vascular cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
+    "overall_vci": "major_vci",
+    "impairment_level": "Major cognitive impairment (post-stroke dementia level): thinking problems are clinically significant and clearly disrupt everyday activities such as handling money, medicines or appointments, apart from any physical weakness.",
     "major_vci_pathway": [
       "low_cognitive_reserve"
     ],
@@ -509,14 +512,14 @@ synthetic_patient_generator/
     ├── translate.py                 # Translator CLI (--clean-dir, --patients-only, --check-coverage)
     ├── tools/generate_profiles.py   # End-to-end two-folder (synthetic/ & translated/) generator
     ├── core/                        # bundle.py, translator.py, renderer.py, persona.py, agenda.py
-    ├── spec/                        # 105-entry dictionary, 64-leaf field routing, scenarios
+    ├── spec/                        # 106-entry dictionary, 65-leaf field routing, scenarios
     └── tests/                       # Offline unit and mock-transport tests
 ```
 
 Run the complete verification suites offline (0 real API calls, 0 network requests):
 
 ```bash
-# 1. Verify dictionary coverage across all 32 categorical fields (105 Gate-A-verified phrases)
+# 1. Verify dictionary coverage across all 32 categorical fields (106 Gate-A-verified phrases)
 python -B synthetic_profile_generator/render_prompts.py --check-dictionary
 python -B profile_translator/translate.py --check-coverage
 

@@ -207,10 +207,16 @@
       "render": "3.2",
       "json_type": "str"
     },
-    "3_cognition.overall_vci": {
+    "3_cognition.impairment_level": {
       "tier": "2",
       "label": "Overall level",
       "render": "3.3"
+    },
+    "3_cognition.overall_vci": {
+      "tier": "0B",
+      "label": "VCI status (sampler control)",
+      "render": "hidden",
+      "json_type": "str"
     },
     "3_cognition.major_vci_pathway": {
       "tier": "0B",

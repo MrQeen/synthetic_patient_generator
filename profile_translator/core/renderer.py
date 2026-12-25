@@ -198,8 +198,10 @@ def _stroke(t: dict, routing: dict) -> list[dict]:
 def _cognition(t: dict, routing: dict) -> list[str]:
     c = t["3_cognition"]
     lines = []
-    if c.get("overall_vci"):
-        lines.append(bullet("Overall level", c["overall_vci"]))
+    # Cases translated before the three-level label hold the phrase in overall_vci.
+    overall = c.get("impairment_level") or c.get("overall_vci")
+    if overall:
+        lines.append(bullet("Overall level", overall))
     dom = c.get("domains") or {}
     for key in ("executive", "attention", "memory", "verbal_language", "visuospatial"):
         if dom.get(key):

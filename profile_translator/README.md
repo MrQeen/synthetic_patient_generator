@@ -64,9 +64,11 @@ output/
 |---|---|---|
 | A 卒中组 | `mild_stroke` | 发病时 NIHSS 0–4 |
 | A 卒中组 | `modsev_stroke` | 发病时 NIHSS ≥ 5，配额中按 NIHSS 5–15 与 NIHSS ≥ 16 固定 7:3 写入 |
-| B MoCA 层 | `moca22_25` | MoCA 22–25，`mild_vci` |
-| B MoCA 层 | `moca18_21` | MoCA 18–21，`mild_vci` |
-| B MoCA 层 | `moca12_17` | MoCA 12–17，`major_vci`（12 是 `rehab_eligible` 的 MoCA 下限） |
+| B MoCA 层 | `moca22_25` | MoCA 22–25，`mild_vci`；档案写 mild cognitive impairment |
+| B MoCA 层 | `moca18_21` | MoCA 18–21，`mild_vci`；档案写 moderate cognitive impairment |
+| B MoCA 层 | `moca12_17` | MoCA 12–17，`major_vci`（12 是 `rehab_eligible` 的 MoCA 下限）；档案写 major cognitive impairment |
+
+档案用 `3_cognition.impairment_level` 写明总体认知水平，这三级是本研究自己的定义，不引用 MoCA 发布方或 VICCCS-2 的分级。`overall_vci` 在译文 JSON 里保留代码，不再写进 prompt。旧的 Stage-1 档案没有这个字段时，翻译器按同一规则补上。
 
 MoCA 层是按筛查分数做的分层，不是诊断分级。`stroke_severity`（NIHSS 三档）和 `cognitive_status`（mild / major VCI）仍作为描述字段写在每份 `stratum` 里。切点及其临床依据见 `synthetic_profile_generator/presets/quota_2x3x2_moca_strata.yaml`。2026-12-18 起由这套设计取代原来的 3 级 `stroke_severity` × 2 级 `cognitive_status` × 2 个分期；原来的格子名（如 `mild_stroke_major_vci`）仍可用于 `--stratum`。
 
@@ -200,12 +202,12 @@ hashes = compute_finalized_manifest_hashes(new_patient_txt, new_therapist_txt)
 
 ---
 
-## 四级字段分流（`spec/field_routing.json`，60 个临床叶节点 + 4 个 Section 3.8 叶节点）
+## 四级字段分流（`spec/field_routing.json`，61 个临床叶节点 + 4 个 Section 3.8 叶节点）
 
 | Tier | 数量 | 字段 | JSON | TXT |
 |---|---|---|---|---|
 | 0A | 11 | age, sex, ethnicity, education_years, language, married, living_with_family, living_with_helper, hypertension, hyperlipidaemia, diabetes | 原值、原生类型 | 3.1 轻量拼接；3.2 `Other health` 汇总合并症 |
-| 0B | 5 | chronic_subphase, time_since_stroke_months, time_since_stroke_years, major_vci_pathway, salient_bottleneck_hints | 病程与通路保留；`salient_bottleneck_hints` 在 `translated` JSON 中自动移除 | 病程按月/年去重；内部抽样控制键不写入提示词 |
+| 0B | 6 | chronic_subphase, time_since_stroke_months, time_since_stroke_years, overall_vci, major_vci_pathway, salient_bottleneck_hints | 病程与通路保留；`salient_bottleneck_hints` 在 `translated` JSON 中自动移除 | 病程按月/年去重；内部抽样控制键不写入提示词 |
 | 0C | **13** | `pre_stroke_work_and_roles`, `residual_physical_problems`, `mobility_and_social_change`, `who_helps_and_how`, `personality_or_behaviour_change`, `own_words_main_complaint`, `biggest_worry`, `rehab_goal`, `strategies_in_use`, **`everyday_rhythm`**, **`familiar_moment`**, **`habitual_outlook`**, **`interpersonal_style`** | 正式导出前全部 13 项强制非空并通过一致性与隐私校验 | 渲染至对应 3.1、3.2、3.4、3.5、3.6 与 **3.8** 小节 |
 | 1 | 3 | nihss_score, mrs_current, moca_total | 确定性量表解释模板（含原分值） | NIHSS 明确为急性发病入院时；mRS 当前日常独立度；MoCA 为团队筛查记录 |
 | 2 | 32 | 其余枚举字段（含 `residual_physical_signs` 数组） | `clinical_sp_dictionary.json` 词典短语（未知新枚举在 `--llm-mode auto` 下走 Drafter -> Gate A -> Verifier 自复核闭环） | 词典短语；`strategic_location = none` 哨兵省略 |
